@@ -32,7 +32,7 @@ class NotificationService {
 
   /// Channel Android (Android 8+ wajib punya channel).
   /// ID ini HARUS sama dengan yang ada di AndroidManifest.xml
-  /// dan di payload Postman ("channel_id").
+  /// dan di payload backend FCM Sender ("channel_id").
   static const AndroidNotificationChannel _channel = AndroidNotificationChannel(
     'high_importance_channel', // id
     'Notifikasi Penting', // nama yang terlihat di pengaturan HP

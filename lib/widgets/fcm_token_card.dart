@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 /// Kartu untuk menampilkan FCM Token + tombol salin.
-/// Token ini yang nanti ditempel di Postman.
+/// Token ini yang nanti ditempel di backend FCM Sender (Golang).
 class FcmTokenCard extends StatelessWidget {
   const FcmTokenCard({super.key});
 
