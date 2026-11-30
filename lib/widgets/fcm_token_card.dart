@@ -14,7 +14,14 @@ class FcmTokenCard extends StatelessWidget {
       future: FirebaseMessaging.instance.getToken(),
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
-          return const CircularProgressIndicator();
+          return const Card(
+            child: Padding(
+              padding: EdgeInsets.all(24),
+              child: Center(
+                child: CircularProgressIndicator(color: Color(0xFFEF6C00)),
+              ),
+            ),
+          );
         }
         final token = snapshot.hasError
             ? 'Gagal mengambil token: ${snapshot.error}'
@@ -25,27 +32,85 @@ class FcmTokenCard extends StatelessWidget {
             snapshot.data!.isNotEmpty;
 
         return Card(
-          elevation: 4,
           child: Padding(
             padding: const EdgeInsets.all(16),
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Text(
-                  'FCM Token:',
-                  style: TextStyle(fontWeight: FontWeight.bold),
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        color: Colors.orange.shade50,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: const Icon(
+                        Icons.notifications_active_outlined,
+                        color: Color(0xFFEF6C00),
+                        size: 20,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    const Expanded(
+                      child: Text(
+                        'FCM Token',
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xFFE65100),
+                        ),
+                      ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.orange.shade100,
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: const Text(
+                        'Topic: kelas',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: Color(0xFFE65100),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 8),
-                SelectableText(token, style: const TextStyle(fontSize: 12)),
-                const SizedBox(height: 8),
+                const SizedBox(height: 12),
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFFF8F2),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: Colors.orange.shade100),
+                  ),
+                  child: SelectableText(
+                    token,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontFamily: 'monospace',
+                      color: Color(0xFF4E342E),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
                 ElevatedButton.icon(
-                  icon: const Icon(Icons.copy),
+                  icon: const Icon(Icons.copy_rounded, size: 18),
                   label: const Text('Salin Token'),
                   onPressed: hasValidToken
                       ? () {
                           Clipboard.setData(ClipboardData(text: token));
                           ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(content: Text('Token disalin!')),
+                            const SnackBar(
+                              content: Text('FCM Token berhasil disalin!'),
+                              backgroundColor: Color(0xFFEF6C00),
+                            ),
                           );
                         }
                       : null,

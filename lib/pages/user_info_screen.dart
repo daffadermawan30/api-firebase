@@ -51,30 +51,101 @@ class _UserInfoScreenState extends State<UserInfoScreen> {
   Widget _buildAvatar() {
     final photoUrl = _currentUser.photoURL;
     if (photoUrl == null || photoUrl.isEmpty) {
-      return const Icon(Icons.account_circle, size: 100, color: Colors.blue);
+      return Container(
+        width: 92,
+        height: 92,
+        decoration: BoxDecoration(
+          color: Colors.white,
+          shape: BoxShape.circle,
+          border: Border.all(color: Colors.white, width: 3),
+        ),
+        child: const Icon(
+          Icons.person_rounded,
+          size: 56,
+          color: Color(0xFFEF6C00),
+        ),
+      );
     }
 
-    return CircleAvatar(
-      radius: 50,
-      backgroundColor: Colors.blue.shade50,
-      child: ClipOval(
-        child: Image.network(
-          photoUrl,
-          width: 100,
-          height: 100,
-          fit: BoxFit.cover,
-          loadingBuilder: (context, child, loadingProgress) {
-            if (loadingProgress == null) return child;
-            return const CircularProgressIndicator(strokeWidth: 2);
-          },
-          errorBuilder: (context, error, stackTrace) {
-            return const Icon(
-              Icons.account_circle,
-              size: 100,
-              color: Colors.blue,
-            );
-          },
+    return Container(
+      padding: const EdgeInsets.all(3),
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        shape: BoxShape.circle,
+      ),
+      child: CircleAvatar(
+        radius: 44,
+        backgroundColor: Colors.orange.shade50,
+        child: ClipOval(
+          child: Image.network(
+            photoUrl,
+            width: 88,
+            height: 88,
+            fit: BoxFit.cover,
+            loadingBuilder: (context, child, loadingProgress) {
+              if (loadingProgress == null) return child;
+              return const CircularProgressIndicator(
+                strokeWidth: 2,
+                color: Color(0xFFEF6C00),
+              );
+            },
+            errorBuilder: (context, error, stackTrace) {
+              return const Icon(
+                Icons.person_rounded,
+                size: 56,
+                color: Color(0xFFEF6C00),
+              );
+            },
+          ),
         ),
+      ),
+    );
+  }
+
+  Widget _buildInfoRow({
+    required IconData icon,
+    required String label,
+    required String value,
+    Color? valueColor,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              color: Colors.orange.shade50,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Icon(icon, size: 18, color: const Color(0xFFEF6C00)),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: Colors.grey.shade600,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  value,
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: valueColor ?? const Color(0xFF3E2723),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -98,56 +169,133 @@ class _UserInfoScreenState extends State<UserInfoScreen> {
         ],
       ),
       body: SingleChildScrollView(
-        child: Padding(
-          padding: const EdgeInsets.all(24.0),
-          child: Center(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                _buildAvatar(),
-                const SizedBox(height: 24),
-                const Text(
-                  'Login Berhasil!',
-                  style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Container(
+              padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 20),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  colors: [Color(0xFFFF9800), Color(0xFFE65100)],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
                 ),
-                const SizedBox(height: 16),
-                Card(
-                  elevation: 4,
-                  child: Padding(
-                    padding: const EdgeInsets.all(16.0),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                borderRadius: BorderRadius.circular(20),
+                boxShadow: [
+                  BoxShadow(
+                    color: const Color(0xFFEF6C00).withValues(alpha: 0.28),
+                    blurRadius: 14,
+                    offset: const Offset(0, 6),
+                  ),
+                ],
+              ),
+              child: Column(
+                children: [
+                  _buildAvatar(),
+                  const SizedBox(height: 14),
+                  Text(
+                    _currentUser.displayName?.isNotEmpty == true
+                        ? _currentUser.displayName!
+                        : 'Pengguna Firebase',
+                    style: const TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.white,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    _currentUser.email ?? 'Tidak ada email',
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: Colors.white.withValues(alpha: 0.9),
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 10),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.2),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: const Row(
+                      mainAxisSize: MainAxisSize.min,
                       children: [
+                        Icon(Icons.check_circle, size: 15, color: Colors.white),
+                        SizedBox(width: 6),
                         Text(
-                          'UID: ${_currentUser.uid}',
-                          style: const TextStyle(fontWeight: FontWeight.bold),
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          'Nama: ${_currentUser.displayName ?? "Belum diatur"}',
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          'Email: ${_currentUser.email ?? "Tidak ada email"}',
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          'Email Terverifikasi: ${_currentUser.emailVerified ? "Ya" : "Tidak"}',
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          'Terakhir Login: ${_currentUser.metadata.lastSignInTime?.toString() ?? "-"}',
+                          'Login Berhasil',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                       ],
                     ),
                   ),
-                ),
-                const SizedBox(height: 16),
-                const FcmTokenCard(),
-              ],
+                ],
+              ),
             ),
-          ),
+            const SizedBox(height: 16),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Informasi Akun',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                        color: Color(0xFFE65100),
+                      ),
+                    ),
+                    const Divider(height: 20),
+                    _buildInfoRow(
+                      icon: Icons.fingerprint,
+                      label: 'UID',
+                      value: _currentUser.uid,
+                    ),
+                    _buildInfoRow(
+                      icon: Icons.person_outline,
+                      label: 'Nama',
+                      value: _currentUser.displayName ?? 'Belum diatur',
+                    ),
+                    _buildInfoRow(
+                      icon: Icons.email_outlined,
+                      label: 'Email',
+                      value: _currentUser.email ?? 'Tidak ada email',
+                    ),
+                    _buildInfoRow(
+                      icon: Icons.verified_outlined,
+                      label: 'Email Terverifikasi',
+                      value: _currentUser.emailVerified ? 'Ya' : 'Tidak',
+                      valueColor: _currentUser.emailVerified
+                          ? Colors.green.shade700
+                          : const Color(0xFFE65100),
+                    ),
+                    _buildInfoRow(
+                      icon: Icons.access_time,
+                      label: 'Terakhir Login',
+                      value:
+                          _currentUser.metadata.lastSignInTime?.toString() ??
+                          '-',
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+            const FcmTokenCard(),
+          ],
         ),
       ),
     );
