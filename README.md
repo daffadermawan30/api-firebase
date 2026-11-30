@@ -45,20 +45,17 @@ flowchart LR
 
 ## Screenshot Aplikasi
 
-### 1. Login & Dashboard User
+### 1. Dashboard User
 
-<!-- Taruh screenshot Login / Dashboard User di sini -->
-![Login & Dashboard User](screenshots/dashboard.png)
+<img src="screenshots/dashboard.png" alt="Dashboard User" width="260" />
 
 ### 2. Web FCM Sender (Golang)
 
-<!-- Taruh screenshot halaman web FCM Sender di sini -->
-![Web FCM Sender](screenshots/fcm-sender.png)
+<img src="screenshots/fcm-sender.png" alt="Web FCM Sender" width="640" />
 
-### 3. Notifikasi & Detail Notifikasi
+### 3. Detail Notifikasi
 
-<!-- Taruh screenshot notifikasi masuk / halaman detail di sini -->
-![Detail Notifikasi](screenshots/notifikasi.png)
+<img src="screenshots/notifikasi.png" alt="Detail Notifikasi" width="260" />
 
 ## Struktur Project
 
@@ -131,6 +128,33 @@ go run .
    - Pilih **Topic** lalu isi `kelas` untuk kirim ke semua HP yang subscribe.
    - Jika ingin mengganti port, gunakan environment variable `ADDR` (contoh: `$env:ADDR="127.0.0.1:9090"; go run .`).
 
-## Catatan Keamanan
+## Build Aplikasi
 
-- File `service-account.json` dan hasil build backend Golang sudah dimasukkan ke `.gitignore` supaya tidak ikut ter-commit ke GitHub.
+### Build APK (Flutter)
+
+Untuk membuat APK release:
+
+```bash
+flutter build apk --release
+```
+
+File APK dapat ditemukan di:
+
+```text
+build/app/outputs/flutter-apk/app-release.apk
+```
+
+### Build Binary Backend (Golang)
+
+Untuk membundel backend Golang menjadi satu file binary:
+
+```bash
+cd notification_sender/golang
+go build -ldflags "-s -w" -o fcmsender.exe .
+```
+
+Saat dipindahkan ke komputer lain, cukup bawa `fcmsender.exe` dan `service-account.json` di folder yang sama.
+
+## Download APK
+
+APK debug hasil auto-build dapat diunduh langsung melalui [GitHub Actions (Build Debug APK)](https://github.com/daffadermawan30/api-firebase/actions/workflows/build-apk.yml) dengan memilih run terbaru yang berstatus hijau lalu klik artifact `api-dart-debug-apk` *(wajib login GitHub)*.
