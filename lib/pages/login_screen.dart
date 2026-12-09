@@ -1,5 +1,8 @@
-import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/material.dart';
+
+import '../api/api_config.dart';
+import '../widgets/server_url_dialog.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -48,6 +51,18 @@ class _LoginScreenState extends State<LoginScreen> {
           _isLoading = false;
         });
       }
+    }
+  }
+
+  Future<void> _openServerSettings() async {
+    final saved = await showServerUrlDialog(context);
+    if (saved && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('URL Server disimpan: ${ApiConfig.baseUrl}'),
+          backgroundColor: const Color(0xFFEF6C00),
+        ),
+      );
     }
   }
 
@@ -125,6 +140,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         TextField(
                           controller: _passwordController,
                           obscureText: _obscurePassword,
+                          onSubmitted: (_) => _isLoading ? null : _login(),
                           decoration: InputDecoration(
                             labelText: 'Password',
                             prefixIcon: const Icon(
@@ -193,6 +209,28 @@ class _LoginScreenState extends State<LoginScreen> {
                       ],
                     ),
                   ),
+                ),
+                const SizedBox(height: 16),
+                ValueListenableBuilder<String>(
+                  valueListenable: ApiConfig.baseUrlNotifier,
+                  builder: (context, url, _) {
+                    return TextButton.icon(
+                      onPressed: _openServerSettings,
+                      icon: const Icon(
+                        Icons.dns_outlined,
+                        size: 18,
+                        color: Color(0xFFE65100),
+                      ),
+                      label: Text(
+                        'Server API: $url',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: Color(0xFF5D4037),
+                        ),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    );
+                  },
                 ),
               ],
             ),
