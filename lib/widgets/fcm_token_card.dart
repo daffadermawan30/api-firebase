@@ -2,10 +2,11 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-/// Kartu untuk menampilkan FCM Token + tombol salin.
-/// Token ini yang nanti ditempel di backend FCM Sender (Golang).
+/// Kartu untuk menampilkan FCM Token + status sinkronisasi backend + tombol salin.
 class FcmTokenCard extends StatelessWidget {
-  const FcmTokenCard({super.key});
+  final bool? isRegistered;
+
+  const FcmTokenCard({super.key, this.isRegistered});
 
   @override
   Widget build(BuildContext context) {
@@ -82,6 +83,35 @@ class FcmTokenCard extends StatelessWidget {
                     ),
                   ],
                 ),
+                if (isRegistered != null) ...[
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Icon(
+                        isRegistered!
+                            ? Icons.cloud_done_outlined
+                            : Icons.cloud_off_outlined,
+                        size: 16,
+                        color: isRegistered!
+                            ? Colors.green.shade700
+                            : Colors.orange.shade800,
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        isRegistered!
+                            ? 'Perangkat terdaftar di server API'
+                            : 'Belum tersinkron dengan server API',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: isRegistered!
+                              ? Colors.green.shade700
+                              : Colors.orange.shade800,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
                 const SizedBox(height: 12),
                 Container(
                   padding: const EdgeInsets.all(12),

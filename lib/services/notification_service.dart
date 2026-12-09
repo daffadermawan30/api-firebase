@@ -1,8 +1,13 @@
 import 'dart:convert';
+
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+
+import '../api/api_exception.dart';
+import '../api/api_service.dart';
 import '../firebase_options.dart';
 import '../pages/notification_detail_screen.dart';
 
@@ -30,9 +35,20 @@ class NotificationService {
   static final FlutterLocalNotificationsPlugin _localNotif =
       FlutterLocalNotificationsPlugin();
 
+  /// Sinyal sederhana untuk memberitahu UI (Dashboard/Kotak Masuk) agar
+  /// memuat ulang daftar & jumlah notifikasi belum dibaca.
+  static final ValueNotifier<int> inboxRefreshNotifier = ValueNotifier<int>(0);
+
+  /// Token FCM terakhir yang berhasil diambil.
+  static String? currentToken;
+
+  static void notifyInboxChanged() {
+    inboxRefreshNotifier.value++;
+  }
+
   /// Channel Android (Android 8+ wajib punya channel).
   /// ID ini HARUS sama dengan yang ada di AndroidManifest.xml
-  /// dan di payload backend FCM Sender ("channel_id").
+  /// dan di payload backend ("channel_id").
   static const AndroidNotificationChannel _channel = AndroidNotificationChannel(
     'high_importance_channel', // id
     'Notifikasi Penting', // nama yang terlihat di pengaturan HP
@@ -67,17 +83,34 @@ class NotificationService {
         ?.createNotificationChannel(_channel);
 
     // 3. Ambil FCM Token (alamat tujuan notifikasi untuk device ini)
-    try {
-      // ignore: deprecated_member_use
-      final token = await _messaging.getToken();
-      debugPrint('[FCM] TOKEN: $token');
-    } catch (e) {
-      debugPrint('[FCM] Gagal mengambil token: $e');
-    }
+    await getToken();
 
+    // Dengarkan perubahan token FCM (misal reinstall / hapus data aplikasi)
+    // lalu daftarkan token baru ke backend jika user sedang login.
     // ignore: deprecated_member_use
-    _messaging.onTokenRefresh.listen((newToken) {
+    _messaging.onTokenRefresh.listen((newToken) async {
+      currentToken = newToken;
       debugPrint('[FCM] TOKEN BARU: $newToken');
+      if (FirebaseAuth.instance.currentUser != null) {
+        try {
+          await ApiService.registerDevice(newToken);
+          debugPrint('[FCM] Token baru berhasil didaftarkan ke backend');
+        } on ApiException catch (e) {
+          if (e.isNotFound) {
+            try {
+              await ApiService.syncLogin();
+              await ApiService.registerDevice(newToken);
+              debugPrint('[FCM] User disinkron & token baru didaftarkan');
+            } catch (err) {
+              debugPrint('[FCM] Gagal retry daftarkan token baru: $err');
+            }
+          } else {
+            debugPrint('[FCM] Gagal mendaftarkan token baru ke backend: $e');
+          }
+        } catch (e) {
+          debugPrint('[FCM] Gagal mendaftarkan token baru ke backend: $e');
+        }
+      }
     });
 
     // 4. Subscribe ke topic "kelas" (untuk kirim ke banyak device sekaligus)
@@ -112,11 +145,54 @@ class NotificationService {
     }
   }
 
+  /// Ambil FCM token perangkat saat ini dan simpan di cache lokal.
+  static Future<String?> getToken() async {
+    try {
+      // ignore: deprecated_member_use
+      final token = await _messaging.getToken();
+      currentToken = token;
+      debugPrint('[FCM] TOKEN: $token');
+      return token;
+    } catch (e) {
+      debugPrint('[FCM] Gagal mengambil token: $e');
+      return currentToken;
+    }
+  }
+
+  /// Daftarkan FCM token perangkat ini ke backend (`POST /api/me/devices`).
+  static Future<bool> registerCurrentDevice() async {
+    if (FirebaseAuth.instance.currentUser == null) return false;
+    final token = await getToken();
+    if (token == null || token.trim().isEmpty) return false;
+
+    await ApiService.registerDevice(token);
+    debugPrint('[FCM] Device terdaftar di backend');
+    return true;
+  }
+
+  /// Hapus FCM token perangkat ini dari backend (`DELETE /api/me/devices/<token>`)
+  /// sebelum user logout agar tidak lagi menerima push milik akun sebelumnya.
+  static Future<void> unregisterCurrentDevice() async {
+    if (FirebaseAuth.instance.currentUser == null) return;
+    final token = currentToken ?? await getToken();
+    if (token == null || token.trim().isEmpty) return;
+
+    try {
+      await ApiService.unregisterDevice(token);
+      debugPrint('[FCM] Device dihapus dari backend saat logout');
+    } catch (e) {
+      // Jangan menghalangi proses logout jika server sedang offline
+      debugPrint('[FCM] Gagal menghapus device saat logout: $e');
+    }
+  }
+
   /// Menampilkan notifikasi saat aplikasi di FOREGROUND.
   /// Android TIDAK menampilkan notifikasi FCM secara otomatis
   /// jika aplikasi sedang dibuka, jadi kita tampilkan sendiri.
   static Future<void> _showForegroundNotification(RemoteMessage message) async {
     debugPrint('[FCM] Pesan FOREGROUND: ${message.notification?.title}');
+    notifyInboxChanged();
+
     final notification = message.notification;
     if (notification == null) return;
 
@@ -138,23 +214,31 @@ class NotificationService {
     );
   }
 
-  /// Gabungkan title, body, dan data menjadi satu Map.
+  /// Gabungkan title, body, image_url, dan data menjadi satu Map.
   static Map<String, dynamic> _messageToMap(RemoteMessage message) {
+    final imageUrl =
+        message.notification?.android?.imageUrl ??
+        message.notification?.apple?.imageUrl;
+
     return {
       'title': message.notification?.title ?? '-',
       'body': message.notification?.body ?? '-',
+      if (imageUrl != null && imageUrl.isNotEmpty) 'image_url': imageUrl,
       ...message.data,
     };
   }
 
   /// Buka halaman detail notifikasi.
   static void _openDetail(Map<String, dynamic> data) {
-    void push() {
-      navigatorKey.currentState?.push(
+    Future<void> push() async {
+      final nav = navigatorKey.currentState;
+      if (nav == null) return;
+      await nav.push(
         MaterialPageRoute(
           builder: (_) => NotificationDetailScreen(data: data),
         ),
       );
+      notifyInboxChanged();
     }
 
     // Jika Navigator belum siap (aplikasi baru start), tunggu frame pertama.
