@@ -3,6 +3,7 @@ name: Build Debug APK
 on:
   push:
     branches:
+      - pertemuan11
       - pertemuan9
       - main
   workflow_dispatch:
