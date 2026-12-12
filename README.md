@@ -1,6 +1,8 @@
-# Aplikasi Firebase Auth & FCM Notification
+# Aplikasi Flutter + REST API & FCM Notification (`api_dart`)
 
-Aplikasi mobile berbasis Flutter yang menggunakan Firebase Authentication untuk login dan Firebase Cloud Messaging (FCM) untuk push notification, dilengkapi web pengirim notifikasi sederhana menggunakan Golang.
+Aplikasi mobile berbasis Flutter yang terintegrasi dengan **Firebase Authentication**, **Firebase Cloud Messaging (FCM)**, dan backend REST API **`notification_api`** (Python Flask + MySQL) melalui tunnel publik (**ngrok**).
+
+> **Branch `pertemuan11` (Materi 9 — Flutter + REST API):** Sinkronisasi user & device FCM otomatis ke backend, pengelolaan profil mahasiswa, Kotak Masuk notifikasi, pengaturan URL Server API di dalam aplikasi, serta penandaan status **sudah dibaca** otomatis saat notifikasi dibuka.
 
 ## Identitas Mahasiswa
 
@@ -12,50 +14,85 @@ Aplikasi mobile berbasis Flutter yang menggunakan Firebase Authentication untuk 
 
 ## Fitur Aplikasi
 
-1. **Login & Logout:** Autentikasi akun menggunakan Email dan Password via Firebase Auth.
-2. **Dashboard User:** Menampilkan data profil user dan FCM Token yang bisa disalin.
-3. **Push Notification (FCM):** Menerima notifikasi saat aplikasi dibuka, di background, maupun ditutup, termasuk broadcast lewat topic `kelas`.
-4. **Detail Notifikasi:** Menampilkan judul, isi pesan, dan data tambahan saat notifikasi diklik.
-5. **Web FCM Sender (Golang):** Halaman web lokal untuk mengirim notifikasi ke satu device (token) atau semua device (topic).
+1. **Login & Logout (Firebase Auth):** Autentikasi Email & Password dengan pengiriman `Authorization: Bearer <Firebase ID Token>` ke backend (termasuk auto-refresh token saat `401`) serta penghapusan token device otomatis saat logout (`DELETE /api/me/devices/<token>`).
+2. **Pengaturan URL Server API:** Dialog pengaturan alamat server (mendukung `ngrok`, Cloudflare Tunnel, maupun IP lokal) lengkap dengan normalisasi URL otomatis, header `ngrok-skip-browser-warning`, dan tombol **Tes Koneksi (`/api/health`)**.
+3. **Sinkronisasi User & FCM Device Otomatis:** Saat Dashboard dibuka, aplikasi otomatis memanggil `POST /api/me/login` dan `POST /api/me/devices` (serta listener `onTokenRefresh`) sehingga HP langsung terdaftar di Web Admin tanpa salin-tempel token manual.
+4. **Dashboard User & Edit Profil:** Menampilkan profil mahasiswa dari MySQL (Nama, NIM, Prodi, Angkatan, No. HP), status pendaftaran device FCM, dan form edit profil (`GET/PUT /api/me`) dengan validasi per kolom.
+5. **Kotak Masuk Notifikasi:** Daftar riwayat notifikasi (`GET /api/me/notifications`) dengan badge jumlah belum dibaca, filter **Semua / Belum dibaca**, pagination, dan aksi **Tandai Semua Dibaca** (`PATCH /api/me/notifications/read-all`).
+6. **Push Notification (FCM) & Auto Tandai Dibaca:** Menerima notifikasi teks maupun gambar (Big Picture) pada kondisi foreground, background, dan terminated (termasuk topic `kelas`). Saat notifikasi diklik, aplikasi membuka **Detail Notifikasi** dan otomatis memanggil `PATCH /api/me/notifications/<id>/read` agar status baca langsung tercatat di Web Admin.
 
 ## Teknologi
 
-- Flutter & Dart
-- Firebase Authentication
-- Firebase Cloud Messaging (HTTP v1)
-- Golang
+- Flutter & Dart (`http`, `shared_preferences`, `flutter_local_notifications`)
+- Firebase Authentication & Firebase Cloud Messaging HTTP v1 (`project-ondeva`)
+- Backend REST API: Python Flask + MySQL ([notification_app](https://github.com/daffadermawan30/notification_app))
+- Tunneling publik: `ngrok`
 
 ## Arsitektur Sistem
 
 ```mermaid
 flowchart LR
-    Admin["Web FCM Sender (127.0.0.1:8080)"]
-    Go["Backend Golang"]
-    OAuth["Google OAuth 2.0"]
+    Admin["Web Admin (Browser)"]
+    API["notification_api (Flask + MySQL)"]
+    Ngrok["Tunnel ngrok (HTTPS)"]
     FCM["FCM HTTP v1 (project-ondeva)"]
-    App["Aplikasi Flutter"]
+    App["Aplikasi Flutter (api_dart)"]
 
-    Admin -->|"POST /"| Go
-    Go -->|"JWT RS256"| OAuth
-    OAuth -->|"Access Token"| Go
-    Go -->|"Kirim pesan"| FCM
-    FCM -->|"Push Notification"| App
-    App -.->|"FCM Token / Topic: kelas"| Admin
+    Admin -->|"X-API-Key (/api/...)"| API
+    App -->|"Bearer Firebase ID Token (/api/me/...)"| Ngrok
+    Ngrok --> API
+    API -->|"POST messages:send"| FCM
+    FCM -->|"Push Notification (+ notification_id)"| App
+    App -->|"PATCH /api/me/notifications/{id}/read"| Ngrok
 ```
 
-## Screenshot Aplikasi
+## Dokumentasi Terbaru (Pertemuan 11)
 
-### 1. Dashboard User
+### 1. Halaman Login & Konfigurasi URL Server API (`ngrok`)
 
-<img src="screenshots/dashboard.png" alt="Dashboard User" width="260" />
+<table>
+  <tr>
+    <td align="center">
+      <img src="screenshots/pertemuan11/01-login-app.jpg" alt="Halaman Login Aplikasi" width="240" /><br />
+      <sub><b>1a. Halaman Login</b> (menampilkan URL Server API aktif)</sub>
+    </td>
+    <td align="center">
+      <img src="screenshots/pertemuan11/02-pengaturan-server-api.jpg" alt="Dialog Pengaturan URL Server API" width="240" /><br />
+      <sub><b>1b. Pengaturan URL Server API</b> &amp; Tes Koneksi <code>/api/health</code></sub>
+    </td>
+    <td align="center">
+      <img src="screenshots/pertemuan11/03-dashboard-user.jpg" alt="Dashboard User" width="240" /><br />
+      <sub><b>1c. Dashboard User</b> (badge Kotak Masuk &amp; profil tersinkron)</sub>
+    </td>
+  </tr>
+</table>
 
-### 2. Web FCM Sender (Golang)
+### 2. Web Admin — Device Terdaftar & Kirim Notifikasi
 
-<img src="screenshots/fcm-sender.png" alt="Web FCM Sender" width="640" />
+#### Daftar Device Terdaftar (`POST /api/me/devices`)
+<img src="screenshots/pertemuan11/04-web-admin-devices.jpg" alt="Daftar Device Terdaftar di Web Admin" width="680" />
 
-### 3. Detail Notifikasi
+#### Form Kirim Notifikasi (`POST /api/notifications`)
+<img src="screenshots/pertemuan11/05-web-admin-kirim.jpg" alt="Form Kirim Notifikasi di Web Admin" width="680" />
 
-<img src="screenshots/notifikasi.png" alt="Detail Notifikasi" width="260" />
+### 3. Notifikasi Masuk di HP & Status Sudah Dibaca Otomatis
+
+<table>
+  <tr>
+    <td align="center">
+      <img src="screenshots/pertemuan11/07-notif-expanded.jpg" alt="Push Notification dengan Gambar di Notification Shade" width="260" /><br />
+      <sub><b>3a. Tampilan Notifikasi + Gambar</b></sub>
+    </td>
+    <td align="center">
+      <img src="screenshots/pertemuan11/08-detail-notifikasi-dibaca.jpg" alt="Detail Notifikasi Sudah Dibaca" width="260" /><br />
+      <sub><b>3b. Detail Notifikasi</b> (<code>Sudah dibaca #7</code>)</sub>
+    </td>
+  </tr>
+</table>
+
+### 4. Web Admin — Riwayat Pengiriman & Status Dibaca
+
+<img src="screenshots/pertemuan11/09-web-admin-riwayat.jpg" alt="Riwayat Notifikasi dan Status Dibaca di Web Admin" width="680" />
 
 ## Struktur Project
 
@@ -64,19 +101,28 @@ api_dart/
 ├── lib/
 │   ├── main.dart
 │   ├── firebase_options.dart
+│   ├── api/
+│   │   ├── api_config.dart
+│   │   ├── api_exception.dart
+│   │   └── api_service.dart
+│   ├── models/
+│   │   ├── app_notification.dart
+│   │   ├── device_info.dart
+│   │   └── user_profile.dart
 │   ├── pages/
 │   │   ├── login_screen.dart
 │   │   ├── user_info_screen.dart
+│   │   ├── profile_screen.dart
+│   │   ├── notifications_screen.dart
 │   │   └── notification_detail_screen.dart
 │   ├── services/
 │   │   └── notification_service.dart
 │   └── widgets/
-│       └── fcm_token_card.dart
-├── notification_sender/
-│   └── golang/
-│       ├── go.mod
-│       ├── main.go
-│       └── index.html
+│       ├── fcm_token_card.dart
+│       └── server_url_dialog.dart
+├── screenshots/
+│   └── pertemuan11/
+├── test/
 └── .github/
     └── workflows/
         └── build-apk.yml
@@ -84,77 +130,46 @@ api_dart/
 
 ## Cara Menjalankan Aplikasi
 
-Pastikan Flutter SDK dan Go sudah terpasang.
+Pastikan **Flutter SDK** sudah terpasang dan backend **`notification_api`** (MySQL Laragon + Flask) sudah aktif.
 
-### 1. Aplikasi Flutter
+### 1. Jalankan Backend & Tunnel `ngrok`
 
-1. Clone repository:
+1. Jalankan MySQL di **Laragon** lalu jalankan server Flask (`notification_api`):
+   ```powershell
+   .\venv\Scripts\activate
+   python app.py
+   ```
+2. Jalankan `ngrok` di terminal terpisah untuk mendapatkan URL publik HTTPS:
+   ```powershell
+   ngrok http 5000
+   ```
 
-```bash
-git clone https://github.com/daffadermawan30/api-firebase.git
-```
+### 2. Jalankan Aplikasi Flutter
 
-2. Masuk ke folder project:
+1. Clone repository dan checkout branch `pertemuan11`:
+   ```bash
+   git clone https://github.com/daffadermawan30/api-firebase.git
+   cd api-firebase
+   git checkout pertemuan11
+   ```
+2. Install dependencies & jalankan:
+   ```bash
+   flutter pub get
+   flutter run
+   ```
+   *(Opsional: set default URL saat build/run dengan `--dart-define=API_BASE_URL=https://xxxx.ngrok-free.app`.)*
+3. Di dalam aplikasi, ketuk **Server API** → tempel URL `ngrok` → klik **Tes Koneksi (`/api/health`)** → **Simpan**, lalu login dengan akun Firebase.
 
-```bash
-cd api-firebase
-```
+## Build & Download APK
 
-3. Install dependencies:
-
-```bash
-flutter pub get
-```
-
-4. Jalankan aplikasi:
-
-```bash
-flutter run
-```
-
-### 2. Backend Golang (FCM Sender)
-
-1. Unduh file service account dari Firebase Console (`Project Settings` → `Service accounts` → `Generate new private key`).
-2. Simpan file tersebut dengan nama `service-account.json` di folder `notification_sender/golang/`.
-3. Jalankan server:
-
-```bash
-cd notification_sender/golang
-go run .
-```
-
-4. Buka `http://127.0.0.1:8080` di browser.
-   - Pilih **Satu device** lalu tempel FCM Token dari aplikasi untuk kirim ke satu HP.
-   - Pilih **Topic** lalu isi `kelas` untuk kirim ke semua HP yang subscribe.
-   - Jika ingin mengganti port, gunakan environment variable `ADDR` (contoh: `$env:ADDR="127.0.0.1:9090"; go run .`).
-
-## Build Aplikasi
-
-### Build APK (Flutter)
-
-Untuk membuat APK release:
+### Build Lokal
 
 ```bash
 flutter build apk --release
 ```
 
-File APK dapat ditemukan di:
+File APK tersimpan di `build/app/outputs/flutter-apk/app-release.apk`.
 
-```text
-build/app/outputs/flutter-apk/app-release.apk
-```
+### Download APK dari GitHub Actions
 
-### Build Binary Backend (Golang)
-
-Untuk membundel backend Golang menjadi satu file binary:
-
-```bash
-cd notification_sender/golang
-go build -ldflags "-s -w" -o fcmsender.exe .
-```
-
-Saat dipindahkan ke komputer lain, cukup bawa `fcmsender.exe` dan `service-account.json` di folder yang sama.
-
-## Download APK
-
-APK debug hasil auto-build dapat diunduh langsung melalui [GitHub Actions (Build Debug APK)](https://github.com/daffadermawan30/api-firebase/actions/workflows/build-apk.yml) dengan memilih run terbaru yang berstatus hijau lalu klik artifact `api-dart-debug-apk` *(wajib login GitHub)*.
+APK debug hasil auto-build dapat diunduh langsung melalui [GitHub Actions (Build Debug APK)](https://github.com/daffadermawan30/api-firebase/actions/workflows/build-apk.yml) dengan memilih run terbaru dari branch **`pertemuan11`** yang berstatus hijau lalu mengunduh artifact `api-dart-debug-apk` *(wajib login GitHub)*.
