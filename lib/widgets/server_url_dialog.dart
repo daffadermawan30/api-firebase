@@ -128,7 +128,7 @@ class _ServerUrlDialogState extends State<_ServerUrlDialog> {
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       title: const Row(
         children: [
-          Icon(Icons.dns_rounded, color: Color(0xFFEF6C00)),
+          Icon(Icons.dns_rounded, color: Color(0xFF008069)),
           SizedBox(width: 10),
           Expanded(
             child: Text(
@@ -156,7 +156,7 @@ class _ServerUrlDialogState extends State<_ServerUrlDialog> {
               decoration: const InputDecoration(
                 labelText: 'Base URL Server',
                 hintText: 'https://xxxx.trycloudflare.com',
-                prefixIcon: Icon(Icons.link_rounded, color: Color(0xFFEF6C00)),
+                prefixIcon: Icon(Icons.link_rounded, color: Color(0xFF008069)),
               ),
             ),
             if (normalized.isNotEmpty) ...[
@@ -179,7 +179,7 @@ class _ServerUrlDialogState extends State<_ServerUrlDialog> {
                       height: 16,
                       child: CircularProgressIndicator(
                         strokeWidth: 2,
-                        color: Color(0xFFEF6C00),
+                        color: Color(0xFF008069),
                       ),
                     )
                   : const Icon(Icons.wifi_tethering_rounded, size: 18),
@@ -187,8 +187,8 @@ class _ServerUrlDialogState extends State<_ServerUrlDialog> {
                 _testing ? 'Menguji koneksi...' : 'Tes Koneksi (/api/health)',
               ),
               style: OutlinedButton.styleFrom(
-                foregroundColor: const Color(0xFFEF6C00),
-                side: BorderSide(color: Colors.orange.shade300),
+                foregroundColor: const Color(0xFF008069),
+                side: BorderSide(color: Colors.teal.shade300),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
                 ),

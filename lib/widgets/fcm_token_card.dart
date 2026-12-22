@@ -19,7 +19,7 @@ class FcmTokenCard extends StatelessWidget {
             child: Padding(
               padding: EdgeInsets.all(24),
               child: Center(
-                child: CircularProgressIndicator(color: Color(0xFFEF6C00)),
+                child: CircularProgressIndicator(color: Color(0xFF008069)),
               ),
             ),
           );
@@ -43,12 +43,12 @@ class FcmTokenCard extends StatelessWidget {
                     Container(
                       padding: const EdgeInsets.all(8),
                       decoration: BoxDecoration(
-                        color: Colors.orange.shade50,
+                        color: Colors.teal.shade50,
                         borderRadius: BorderRadius.circular(10),
                       ),
                       child: const Icon(
                         Icons.notifications_active_outlined,
-                        color: Color(0xFFEF6C00),
+                        color: Color(0xFF008069),
                         size: 20,
                       ),
                     ),
@@ -59,7 +59,7 @@ class FcmTokenCard extends StatelessWidget {
                         style: TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.bold,
-                          color: Color(0xFFE65100),
+                          color: Color(0xFF008069),
                         ),
                       ),
                     ),
@@ -69,7 +69,7 @@ class FcmTokenCard extends StatelessWidget {
                         vertical: 4,
                       ),
                       decoration: BoxDecoration(
-                        color: Colors.orange.shade100,
+                        color: Colors.teal.shade100,
                         borderRadius: BorderRadius.circular(20),
                       ),
                       child: const Text(
@@ -77,7 +77,7 @@ class FcmTokenCard extends StatelessWidget {
                         style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w600,
-                          color: Color(0xFFE65100),
+                          color: Color(0xFF008069),
                         ),
                       ),
                     ),
@@ -116,9 +116,9 @@ class FcmTokenCard extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFFFF8F2),
+                    color: const Color(0xFFF7F8FA),
                     borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: Colors.orange.shade100),
+                    border: Border.all(color: Colors.teal.shade100),
                   ),
                   child: SelectableText(
                     token,
@@ -139,7 +139,7 @@ class FcmTokenCard extends StatelessWidget {
                           ScaffoldMessenger.of(context).showSnackBar(
                             const SnackBar(
                               content: Text('FCM Token berhasil disalin!'),
-                              backgroundColor: Color(0xFFEF6C00),
+                              backgroundColor: Color(0xFF008069),
                             ),
                           );
                         }

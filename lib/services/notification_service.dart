@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:firebase_auth/firebase_auth.dart';
@@ -9,6 +10,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import '../api/api_exception.dart';
 import '../api/api_service.dart';
 import '../firebase_options.dart';
+import '../pages/chat_room_screen.dart';
 import '../pages/notification_detail_screen.dart';
 
 /// Kunci global Navigator, supaya kita bisa pindah halaman
@@ -34,6 +36,13 @@ class NotificationService {
   static final FirebaseMessaging _messaging = FirebaseMessaging.instance;
   static final FlutterLocalNotificationsPlugin _localNotif =
       FlutterLocalNotificationsPlugin();
+
+  /// Stream pesan foreground (dipakai Dashboard, ChatListScreen, dan ChatRoomScreen).
+  static final StreamController<RemoteMessage> _foregroundController =
+      StreamController<RemoteMessage>.broadcast();
+
+  static Stream<RemoteMessage> get onForegroundMessage =>
+      _foregroundController.stream;
 
   /// Sinyal sederhana untuk memberitahu UI (Dashboard/Kotak Masuk) agar
   /// memuat ulang daftar & jumlah notifikasi belum dibaca.
@@ -191,13 +200,24 @@ class NotificationService {
   /// jika aplikasi sedang dibuka, jadi kita tampilkan sendiri.
   static Future<void> _showForegroundNotification(RemoteMessage message) async {
     debugPrint('[FCM] Pesan FOREGROUND: ${message.notification?.title}');
+    _foregroundController.add(message);
     notifyInboxChanged();
 
     final notification = message.notification;
-    if (notification == null) return;
+    if (notification == null) return; // contoh: chat_read (data-only)
+
+    // [Materi 10] Pesan dari chat yang SEDANG DIBUKA → tidak perlu pop-up,
+    // ruang chat sudah memperbarui dirinya lewat stream di atas.
+    final isChat = message.data['type'] == 'chat';
+    if (isChat && message.data['chat_id'] == '${ChatRoomScreen.activeChatId}') {
+      return;
+    }
 
     await _localNotif.show(
-      id: notification.hashCode,
+      // [Materi 10] id sama per chat → notifikasi chat yang sama saling menggantikan
+      id: isChat
+          ? 100000 + (int.tryParse('${message.data['chat_id']}') ?? 0)
+          : notification.hashCode,
       title: notification.title,
       body: notification.body,
       notificationDetails: NotificationDetails(
@@ -229,15 +249,28 @@ class NotificationService {
   }
 
   /// Buka halaman detail notifikasi.
+  /// [Materi 10] Notifikasi chat (`type == "chat"`) membuka RUANG CHAT.
   static void _openDetail(Map<String, dynamic> data) {
     Future<void> push() async {
       final nav = navigatorKey.currentState;
       if (nav == null) return;
-      await nav.push(
-        MaterialPageRoute(
-          builder: (_) => NotificationDetailScreen(data: data),
-        ),
-      );
+
+      final Widget page;
+      if (data['type'] == 'chat') {
+        final chatId = int.tryParse('${data['chat_id']}');
+        if (chatId == null || ChatRoomScreen.activeChatId == chatId) {
+          return; // sudah terbuka atau id tidak valid
+        }
+        page = ChatRoomScreen(
+          chatId: chatId,
+          title: '${data['chat_title'] ?? data['title'] ?? 'Chat'}',
+          avatarSeed: int.tryParse('${data['sender_id']}') ?? chatId,
+        );
+      } else {
+        page = NotificationDetailScreen(data: data);
+      }
+
+      await nav.push(MaterialPageRoute(builder: (_) => page));
       notifyInboxChanged();
     }
 

@@ -1,16 +1,34 @@
+import 'dart:async';
+
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 import '../api/api_config.dart';
 import '../api/api_exception.dart';
 import '../api/api_service.dart';
+import '../models/activity.dart';
+import '../models/app_notification.dart';
+import '../models/chat.dart';
 import '../models/user_profile.dart';
 import '../services/notification_service.dart';
+import '../widgets/chat_widgets.dart';
+import '../widgets/dashboard_widgets.dart';
 import '../widgets/fcm_token_card.dart';
 import '../widgets/server_url_dialog.dart';
+import 'chat_list_screen.dart';
+import 'chat_room_screen.dart';
+import 'contacts_screen.dart';
+import 'notification_detail_screen.dart';
 import 'notifications_screen.dart';
 import 'profile_screen.dart';
 
+/// Dashboard setelah login (Materi 9 + Materi 10 tampilan ala WhatsApp).
+///
+/// Saat dibuka:
+///   1. `POST /api/me/login`         → user tercatat di MySQL, profil diambil
+///   2. `POST /api/me/devices`       → FCM token HP ini didaftarkan ke backend
+///   3. `GET /api/me/notifications`  → notifikasi terbaru + jumlah belum dibaca
+///   4. `GET /api/me/chats`          → daftar chat + jumlah pesan belum dibaca
 class UserInfoScreen extends StatefulWidget {
   final User user;
 
@@ -22,24 +40,41 @@ class UserInfoScreen extends StatefulWidget {
 
 class _UserInfoScreenState extends State<UserInfoScreen> {
   late User _currentUser;
-  UserProfile? _profile;
-  int _unreadCount = 0;
-  bool _isSyncing = false;
-  bool _isLoggingOut = false;
+  late Future<UserProfile> _profileFuture;
+  NotificationPage? _notifs;
+  ChatList? _chats;
   bool? _deviceRegistered;
-  String? _apiError;
+  bool _isLoggingOut = false;
+
+  StreamSubscription? _messageSub;
+  Timer? _refreshTimer;
+
+  int get _unread => _notifs?.unreadCount ?? 0;
+  int get _chatUnread => _chats?.totalUnread ?? 0;
 
   @override
   void initState() {
     super.initState();
     _currentUser = widget.user;
+    _profileFuture = _syncWithBackend();
+
     NotificationService.inboxRefreshNotifier.addListener(_onInboxSignal);
-    _refreshAll();
+    // Ada notifikasi / chat masuk saat aplikasi dibuka → perbarui badge & aktivitas
+    _messageSub = NotificationService.onForegroundMessage.listen(
+      (_) => _loadUnread(),
+    );
+    // [Materi 10] Segarkan ringkasan setiap 30 detik (sekaligus menjaga status "Online")
+    _refreshTimer = Timer.periodic(
+      const Duration(seconds: 30),
+      (_) => _loadUnread(),
+    );
   }
 
   @override
   void dispose() {
     NotificationService.inboxRefreshNotifier.removeListener(_onInboxSignal);
+    _messageSub?.cancel();
+    _refreshTimer?.cancel();
     super.dispose();
   }
 
@@ -48,121 +83,140 @@ class _UserInfoScreenState extends State<UserInfoScreen> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.user.uid != widget.user.uid) {
       _currentUser = widget.user;
-      _profile = null;
-      _unreadCount = 0;
+      _notifs = null;
+      _chats = null;
       _deviceRegistered = null;
-      _refreshAll();
+      _profileFuture = _syncWithBackend();
     }
   }
 
   void _onInboxSignal() {
-    if (mounted) {
-      _refreshUnreadCount();
-    }
+    if (mounted) _loadUnread();
   }
 
-  Future<void> _refreshAll() async {
-    await _refreshFirebaseUser();
-    await _syncWithBackend();
-  }
-
-  Future<void> _refreshFirebaseUser() async {
+  Future<UserProfile> _syncWithBackend() async {
     try {
       await FirebaseAuth.instance.currentUser?.reload();
-      final updatedUser = FirebaseAuth.instance.currentUser;
-      if (mounted && updatedUser != null) {
-        setState(() {
-          _currentUser = updatedUser;
-        });
-      }
+      final updated = FirebaseAuth.instance.currentUser;
+      if (updated != null) _currentUser = updated;
     } catch (_) {
-      // Tetap gunakan data Firebase user yang tersimpan jika gagal memuat ulang
+      // Tetap lanjut memakai data sesi Firebase saat ini
     }
+
+    final profile = await ApiService.syncLogin();
+
+    var deviceOk = false;
+    try {
+      deviceOk = await NotificationService.registerCurrentDevice();
+    } catch (e) {
+      debugPrint('[Dashboard] Gagal daftarkan device: $e');
+    }
+    if (mounted) {
+      setState(() => _deviceRegistered = deviceOk);
+    }
+
+    await _loadUnread();
+    return profile;
   }
 
-  /// Alur sinkronisasi Materi 9 setiap Dashboard dibuka:
-  /// 1. `POST /api/me/login` (daftar / perbarui user di MySQL)
-  /// 2. `POST /api/me/devices` (daftarkan FCM token perangkat ini)
-  /// 3. `GET /api/me/notifications?unread=1` (ambil jumlah badge belum dibaca)
-  Future<void> _syncWithBackend() async {
-    if (_isSyncing) return;
-    setState(() {
-      _isSyncing = true;
-      _apiError = null;
-    });
-
+  /// Muat notifikasi & chat (untuk badge, statistik, dan aktivitas terbaru).
+  Future<void> _loadUnread() async {
     try {
-      final profile = await ApiService.syncLogin();
-      var deviceOk = false;
-      try {
-        deviceOk = await NotificationService.registerCurrentDevice();
-      } catch (e) {
-        debugPrint('[Dashboard] Gagal daftarkan device: $e');
-      }
-
-      var unread = _unreadCount;
-      try {
-        final page = await ApiService.getNotifications(
-          onlyUnread: true,
-          limit: 1,
-        );
-        unread = page.unreadCount;
-      } catch (e) {
-        debugPrint('[Dashboard] Gagal ambil unread count: $e');
-      }
-
-      if (!mounted) return;
-      setState(() {
-        _profile = profile;
-        _deviceRegistered = deviceOk;
-        _unreadCount = unread;
-        _apiError = null;
-      });
+      final page = await ApiService.getNotifications();
+      if (mounted) setState(() => _notifs = page);
     } on ApiException catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _apiError = e.message;
-        _deviceRegistered = false;
-      });
-    } finally {
-      if (mounted) {
-        setState(() => _isSyncing = false);
-      }
+      debugPrint('[API] Gagal memuat notifikasi: $e');
     }
-  }
 
-  Future<void> _refreshUnreadCount() async {
     try {
-      final page = await ApiService.getNotifications(onlyUnread: true, limit: 1);
-      if (!mounted) return;
-      setState(() {
-        _unreadCount = page.unreadCount;
-      });
-    } catch (_) {
-      // Abaikan jika refresh ringan gagal
+      final chats = await ApiService.getChats();
+      if (mounted) setState(() => _chats = chats);
+    } on ApiException catch (e) {
+      debugPrint('[API] Gagal memuat jumlah chat belum dibaca: $e');
     }
   }
 
-  Future<void> _openProfile() async {
-    final updated = await Navigator.of(context).push<UserProfile>(
+  void _retry() {
+    setState(() {
+      _profileFuture = _syncWithBackend();
+    });
+  }
+
+  Future<void> _logout() async {
+    if (_isLoggingOut) return;
+    setState(() => _isLoggingOut = true);
+    try {
+      await NotificationService.unregisterCurrentDevice();
+      await FirebaseAuth.instance.signOut();
+    } finally {
+      if (mounted) setState(() => _isLoggingOut = false);
+    }
+  }
+
+  // -------------------------------------------------------------- NAVIGASI
+
+  /// Buka halaman lain, lalu muat ulang ringkasan saat kembali.
+  Future<void> _go(Widget page) async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => page),
+    );
+    if (mounted) await _loadUnread();
+  }
+
+  Future<void> _openProfile(UserProfile? profile) async {
+    final updated = await Navigator.push<UserProfile>(
+      context,
       MaterialPageRoute(
-        builder: (_) => ProfileScreen(initialProfile: _profile),
+        builder: (_) => ProfileScreen(initialProfile: profile),
       ),
     );
     if (updated != null && mounted) {
       setState(() {
-        _profile = updated;
-        _apiError = null;
+        _profileFuture = Future.value(updated);
       });
     }
   }
 
-  Future<void> _openInbox() async {
-    await Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => const NotificationsScreen()),
+  Future<void> _openInbox() => _go(const NotificationsScreen());
+
+  Future<void> _openChats() => _go(const ChatListScreen());
+
+  Future<void> _openActivity(RecentActivity a) {
+    if (a.kind == ActivityKind.chat) {
+      final c = a.chat!;
+      return _go(
+        ChatRoomScreen(
+          chatId: c.id,
+          title: c.title,
+          avatarSeed: c.peer?.id ?? c.id,
+        ),
+      );
+    }
+    return _go(
+      NotificationDetailScreen(
+        data: a.notification!.toDetailMap(),
+        notificationId: a.notification!.id,
+        initialIsRead: a.notification!.isRead,
+      ),
     );
-    if (mounted) {
-      await _refreshUnreadCount();
+  }
+
+  Future<void> _markAllRead() async {
+    try {
+      await ApiService.markAllNotificationsRead();
+      await _loadUnread();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Semua notifikasi ditandai sudah dibaca'),
+        ),
+      );
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.message)),
+      );
     }
   }
 
@@ -170,526 +224,341 @@ class _UserInfoScreenState extends State<UserInfoScreen> {
     final saved = await showServerUrlDialog(context);
     if (saved && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('URL Server diperbarui: ${ApiConfig.baseUrl}'),
-          backgroundColor: const Color(0xFFEF6C00),
-        ),
+        SnackBar(content: Text('URL Server diperbarui: ${ApiConfig.baseUrl}')),
       );
-      await _syncWithBackend();
+      _retry();
     }
   }
 
-  Future<void> _logout() async {
-    if (_isLoggingOut) return;
-    setState(() => _isLoggingOut = true);
-
-    try {
-      // Hapus FCM token di backend sebelum signOut (Alur A5)
-      await NotificationService.unregisterCurrentDevice();
-      await FirebaseAuth.instance.signOut();
-    } finally {
-      if (mounted) {
-        setState(() => _isLoggingOut = false);
-      }
-    }
-  }
-
-  String get _displayName {
-    if (_profile?.name?.isNotEmpty == true) return _profile!.name!;
-    if (_currentUser.displayName?.isNotEmpty == true) {
-      return _currentUser.displayName!;
-    }
-    return 'Pengguna Firebase';
-  }
-
-  Widget _buildAvatar() {
-    final photoUrl = _profile?.photoUrl ?? _currentUser.photoURL;
-    if (photoUrl == null || photoUrl.isEmpty) {
-      return Container(
-        width: 92,
-        height: 92,
-        decoration: BoxDecoration(
-          color: Colors.white,
-          shape: BoxShape.circle,
-          border: Border.all(color: Colors.white, width: 3),
-        ),
-        child: const Icon(
-          Icons.person_rounded,
-          size: 56,
-          color: Color(0xFFEF6C00),
-        ),
-      );
-    }
-
-    return Container(
-      padding: const EdgeInsets.all(3),
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        shape: BoxShape.circle,
-      ),
-      child: CircleAvatar(
-        radius: 44,
-        backgroundColor: Colors.orange.shade50,
-        child: ClipOval(
-          child: Image.network(
-            photoUrl,
-            width: 88,
-            height: 88,
-            fit: BoxFit.cover,
-            loadingBuilder: (context, child, loadingProgress) {
-              if (loadingProgress == null) return child;
-              return const CircularProgressIndicator(
-                strokeWidth: 2,
-                color: Color(0xFFEF6C00),
-              );
-            },
-            errorBuilder: (context, error, stackTrace) {
-              return const Icon(
-                Icons.person_rounded,
-                size: 56,
-                color: Color(0xFFEF6C00),
-              );
-            },
+  /// Menu (i): info akun, pengaturan URL server, FCM token (untuk uji Postman), dan Logout
+  void _showInfo(UserProfile? p) {
+    showModalBottomSheet(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (_) => SafeArea(
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                leading: const Icon(Icons.person_outline),
+                title: Text(
+                  p?.displayName ??
+                      _currentUser.displayName ??
+                      _currentUser.email ??
+                      '-',
+                ),
+                subtitle: Text(
+                  '${_currentUser.email ?? ''} • ${p?.role ?? '-'}',
+                ),
+              ),
+              ListTile(
+                leading: const Icon(Icons.dns_outlined),
+                title: const Text('URL Server API'),
+                subtitle: Text(
+                  ApiConfig.baseUrl,
+                  style: const TextStyle(fontSize: 12, fontFamily: 'monospace'),
+                ),
+                trailing: const Icon(Icons.edit_outlined, size: 18),
+                onTap: () {
+                  Navigator.pop(context);
+                  _openServerSettings();
+                },
+              ),
+              ExpansionTile(
+                leading: const Icon(Icons.vpn_key_outlined),
+                title: const Text('Info teknis: FCM Token'),
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 4,
+                    ),
+                    child: FcmTokenCard(isRegistered: _deviceRegistered),
+                  ),
+                ],
+              ),
+              ListTile(
+                leading: const Icon(Icons.logout, color: Colors.red),
+                title: const Text(
+                  'Logout',
+                  style: TextStyle(color: Colors.red),
+                ),
+                onTap: _isLoggingOut
+                    ? null
+                    : () {
+                        Navigator.pop(context);
+                        _logout();
+                      },
+              ),
+              const SizedBox(height: 8),
+            ],
           ),
         ),
       ),
     );
   }
 
-  Widget _buildInfoRow({
-    required IconData icon,
-    required String label,
-    required String value,
-    Color? valueColor,
-  }) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(
-              color: Colors.orange.shade50,
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Icon(icon, size: 18, color: const Color(0xFFEF6C00)),
+  // -------------------------------------------------------------- TAMPILAN
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<UserProfile>(
+      future: _profileFuture,
+      builder: (context, snapshot) {
+        final profile = snapshot.data;
+        return Scaffold(
+          appBar: AppBar(
+            title: const Text('Dashboard'),
+            actions: [
+              // [Materi 10] tombol chat + jumlah pesan belum dibaca
+              IconButton(
+                tooltip: 'Chat',
+                onPressed: _openChats,
+                icon: Badge(
+                  isLabelVisible: _chatUnread > 0,
+                  backgroundColor: ChatColors.accent,
+                  label: Text('$_chatUnread'),
+                  child: const Icon(Icons.chat),
+                ),
+              ),
+              IconButton(
+                tooltip: 'Info & Logout',
+                onPressed: () => _showInfo(profile),
+                icon: const Icon(Icons.info_outline),
+              ),
+            ],
           ),
-          const SizedBox(width: 12),
+          body: _buildBody(snapshot),
+        );
+      },
+    );
+  }
+
+  Widget _buildBody(AsyncSnapshot<UserProfile> snapshot) {
+    if (snapshot.connectionState == ConnectionState.waiting) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (snapshot.hasError) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.cloud_off, size: 64, color: Colors.grey),
+              const SizedBox(height: 12),
+              Text(
+                snapshot.error.toString(),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 6),
+              Text(
+                'URL aktif: ${ApiConfig.baseUrl}',
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontFamily: 'monospace',
+                  color: Colors.black54,
+                ),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 16),
+              Wrap(
+                spacing: 10,
+                runSpacing: 8,
+                alignment: WrapAlignment.center,
+                children: [
+                  OutlinedButton.icon(
+                    onPressed: _openServerSettings,
+                    icon: const Icon(Icons.dns_outlined, size: 18),
+                    label: const Text('Atur URL Server'),
+                  ),
+                  ElevatedButton.icon(
+                    onPressed: _retry,
+                    icon: const Icon(Icons.refresh, size: 18),
+                    label: const Text('Coba lagi'),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    final p = snapshot.data!;
+    final activities = RecentActivity.merge(
+      chats: _chats?.items ?? const [],
+      notifications: _notifs?.items ?? const [],
+    );
+
+    return RefreshIndicator(
+      onRefresh: () async {
+        await _loadUnread();
+      },
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+        children: [
+          _header(p),
+          const SizedBox(height: 16),
+          // [Materi 10] kartu Chat
+          DashboardCard(
+            onTap: _openChats,
+            child: Row(
+              children: [
+                const IconBubble(icon: Icons.chat),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Chat',
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      Text(
+                        _chatUnread > 0
+                            ? '$_chatUnread pesan belum dibaca'
+                            : 'Kirim pesan ke teman & dosen',
+                        style: const TextStyle(color: Colors.black54),
+                      ),
+                    ],
+                  ),
+                ),
+                const Icon(Icons.chevron_right, color: Colors.black45),
+              ],
+            ),
+          ),
+          const SectionTitle('Statistik'),
+          Row(
+            children: [
+              Expanded(
+                child: StatCard(
+                  icon: Icons.bar_chart,
+                  value: '$_chatUnread',
+                  label: 'Pesan belum dibaca',
+                  caption: '${_chats?.items.length ?? 0} percakapan',
+                  onTap: _openChats,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: StatCard(
+                  icon: Icons.insights,
+                  color: Colors.orange.shade800,
+                  value: '$_unread',
+                  label: 'Notifikasi baru',
+                  caption: '${_notifs?.items.length ?? 0} notifikasi terakhir',
+                  onTap: _openInbox,
+                ),
+              ),
+            ],
+          ),
+          const SectionTitle('Aktivitas Terbaru'),
+          DashboardCard(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: activities.isEmpty
+                ? const ListTile(
+                    leading: Icon(Icons.schedule),
+                    title: Text('Belum ada aktivitas'),
+                    subtitle: Text(
+                      'Pesan & notifikasi terbaru akan muncul di sini',
+                    ),
+                  )
+                : Column(
+                    children: [
+                      for (final a in activities)
+                        ActivityTile(
+                          activity: a,
+                          onTap: () => _openActivity(a),
+                        ),
+                    ],
+                  ),
+          ),
+          const SectionTitle('Aksi Cepat'),
+          Row(
+            children: [
+              Expanded(
+                child: QuickAction(
+                  icon: Icons.edit_note,
+                  label: 'Ubah\nProfil',
+                  onTap: () => _openProfile(p),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: QuickAction(
+                  icon: Icons.inbox_outlined,
+                  label: 'Kotak\nMasuk',
+                  onTap: _openInbox,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: QuickAction(
+                  icon: Icons.add_comment_outlined,
+                  label: 'Chat\nBaru',
+                  onTap: () => _go(const ContactsScreen()),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: QuickAction(
+                  icon: Icons.done_all,
+                  label: 'Tandai\nDibaca',
+                  onTap: _markAllRead,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Sapaan: foto/inisial, "Halo, Nama", dan NIM • prodi (atau ajakan melengkapi profil)
+  Widget _header(UserProfile p) {
+    final photo = p.photoUrl ?? _currentUser.photoURL;
+    final firstName = p.displayName.split(' ').first;
+    return InkWell(
+      borderRadius: BorderRadius.circular(12),
+      onTap: () => _openProfile(p),
+      child: Row(
+        children: [
+          photo != null
+              ? CircleAvatar(radius: 30, backgroundImage: NetworkImage(photo))
+              : ChatAvatar(name: p.displayName, seed: p.id, radius: 30),
+          const SizedBox(width: 14),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  label,
-                  style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+                  'Halo, $firstName',
+                  style: const TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  value,
+                  p.isComplete
+                      ? '${p.nim} • ${p.prodi}'
+                      : 'Lengkapi profil Anda (NIM & prodi) →',
                   style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                    color: valueColor ?? const Color(0xFF3E2723),
+                    color: p.isComplete
+                        ? Colors.black54
+                        : Colors.orange.shade800,
                   ),
                 ),
               ],
             ),
           ),
         ],
-      ),
-    );
-  }
-
-  Widget _buildQuickActionCard({
-    required IconData icon,
-    required String title,
-    required String subtitle,
-    required VoidCallback onTap,
-    String? badgeText,
-    Color? badgeColor,
-  }) {
-    return Card(
-      child: InkWell(
-        borderRadius: BorderRadius.circular(16),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: Colors.orange.shade50,
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Icon(icon, color: const Color(0xFFEF6C00), size: 22),
-                  ),
-                  const Spacer(),
-                  if (badgeText != null)
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 3,
-                      ),
-                      decoration: BoxDecoration(
-                        color: badgeColor ?? const Color(0xFFEF6C00),
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      child: Text(
-                        badgeText,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 11,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              Text(
-                title,
-                style: const TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.bold,
-                  color: Color(0xFF3E2723),
-                ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                subtitle,
-                style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildApiErrorCard() {
-    return Card(
-      color: Colors.red.shade50,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: Colors.red.shade200),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(Icons.cloud_off_rounded, color: Colors.red.shade700),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    'Gagal terhubung ke Backend API',
-                    style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      color: Colors.red.shade900,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 6),
-            Text(
-              _apiError!,
-              style: TextStyle(fontSize: 12, color: Colors.red.shade800),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              'URL aktif: ${ApiConfig.baseUrl}',
-              style: TextStyle(
-                fontSize: 11,
-                fontFamily: 'monospace',
-                color: Colors.red.shade700,
-              ),
-            ),
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                OutlinedButton.icon(
-                  onPressed: _openServerSettings,
-                  icon: const Icon(Icons.dns_outlined, size: 16),
-                  label: const Text('Atur URL Server'),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: Colors.red.shade800,
-                    side: BorderSide(color: Colors.red.shade300),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                TextButton.icon(
-                  onPressed: _isSyncing ? null : _syncWithBackend,
-                  icon: const Icon(Icons.refresh, size: 16),
-                  label: const Text('Coba Lagi'),
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Dashboard User'),
-        actions: [
-          IconButton(
-            onPressed: _openInbox,
-            tooltip: 'Kotak Masuk Notifikasi',
-            icon: Badge(
-              isLabelVisible: _unreadCount > 0,
-              label: Text(_unreadCount > 99 ? '99+' : '$_unreadCount'),
-              backgroundColor: Colors.red.shade600,
-              child: const Icon(Icons.notifications_outlined),
-            ),
-          ),
-          IconButton(
-            icon: const Icon(Icons.dns_outlined),
-            onPressed: _openServerSettings,
-            tooltip: 'Pengaturan URL Server',
-          ),
-          IconButton(
-            icon: _isLoggingOut
-                ? const SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: Colors.white,
-                    ),
-                  )
-                : const Icon(Icons.logout),
-            onPressed: _isLoggingOut ? null : _logout,
-            tooltip: 'Logout',
-          ),
-        ],
-      ),
-      body: RefreshIndicator(
-        color: const Color(0xFFEF6C00),
-        onRefresh: _refreshAll,
-        child: SingleChildScrollView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  vertical: 24,
-                  horizontal: 20,
-                ),
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [Color(0xFFFF9800), Color(0xFFE65100)],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
-                  borderRadius: BorderRadius.circular(20),
-                  boxShadow: [
-                    BoxShadow(
-                      color: const Color(0xFFEF6C00).withValues(alpha: 0.28),
-                      blurRadius: 14,
-                      offset: const Offset(0, 6),
-                    ),
-                  ],
-                ),
-                child: Column(
-                  children: [
-                    _buildAvatar(),
-                    const SizedBox(height: 14),
-                    Text(
-                      _displayName,
-                      style: const TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.white,
-                      ),
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      _profile?.email ??
-                          _currentUser.email ??
-                          'Tidak ada email',
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: Colors.white.withValues(alpha: 0.9),
-                      ),
-                      textAlign: TextAlign.center,
-                    ),
-                    if (_profile?.nim != null || _profile?.prodi != null) ...[
-                      const SizedBox(height: 8),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.2),
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: Text(
-                          [
-                            if (_profile?.nim != null) 'NIM ${_profile!.nim}',
-                            if (_profile?.prodi != null) _profile!.prodi!,
-                          ].join(' • '),
-                          style: const TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: Colors.white,
-                          ),
-                          textAlign: TextAlign.center,
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-              if (_isSyncing) ...[
-                const SizedBox(height: 12),
-                const LinearProgressIndicator(
-                  color: Color(0xFFEF6C00),
-                  backgroundColor: Color(0xFFFFE0B2),
-                ),
-              ],
-              if (_apiError != null) ...[
-                const SizedBox(height: 14),
-                _buildApiErrorCard(),
-              ],
-              const SizedBox(height: 16),
-              Row(
-                children: [
-                  Expanded(
-                    child: _buildQuickActionCard(
-                      icon: Icons.inbox_rounded,
-                      title: 'Kotak Masuk',
-                      subtitle: _unreadCount > 0
-                          ? '$_unreadCount belum dibaca'
-                          : 'Semua sudah dibaca',
-                      badgeText: _unreadCount > 0 ? '$_unreadCount' : null,
-                      badgeColor: Colors.red.shade600,
-                      onTap: _openInbox,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: _buildQuickActionCard(
-                      icon: Icons.edit_note_rounded,
-                      title: 'Edit Profil',
-                      subtitle: _profile == null
-                          ? 'Kelola data profil'
-                          : _profile!.isComplete
-                          ? 'Data sudah lengkap'
-                          : 'Lengkapi NIM & prodi',
-                      badgeText: _profile == null
-                          ? null
-                          : _profile!.isComplete
-                          ? 'Lengkap'
-                          : 'Lengkapi',
-                      badgeColor: _profile?.isComplete == true
-                          ? Colors.green.shade600
-                          : const Color(0xFFEF6C00),
-                      onTap: _openProfile,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          const Expanded(
-                            child: Text(
-                              'Profil Mahasiswa & Akun',
-                              style: TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.bold,
-                                color: Color(0xFFE65100),
-                              ),
-                            ),
-                          ),
-                          TextButton.icon(
-                            onPressed: _openProfile,
-                            icon: const Icon(Icons.edit_outlined, size: 16),
-                            label: const Text('Ubah'),
-                          ),
-                        ],
-                      ),
-                      const Divider(height: 16),
-                      _buildInfoRow(
-                        icon: Icons.person_outline,
-                        label: 'Nama',
-                        value:
-                            _profile?.name ??
-                            _currentUser.displayName ??
-                            'Belum diatur',
-                      ),
-                      _buildInfoRow(
-                        icon: Icons.badge_outlined,
-                        label: 'NIM',
-                        value: _profile?.nim ?? 'Belum diatur',
-                      ),
-                      _buildInfoRow(
-                        icon: Icons.school_outlined,
-                        label: 'Program Studi',
-                        value: _profile?.prodi ?? 'Belum diatur',
-                      ),
-                      _buildInfoRow(
-                        icon: Icons.calendar_today_outlined,
-                        label: 'Angkatan',
-                        value: _profile?.angkatan?.toString() ?? 'Belum diatur',
-                      ),
-                      _buildInfoRow(
-                        icon: Icons.phone_outlined,
-                        label: 'Nomor HP',
-                        value: _profile?.phone ?? 'Belum diatur',
-                      ),
-                      _buildInfoRow(
-                        icon: Icons.email_outlined,
-                        label: 'Email',
-                        value:
-                            _profile?.email ??
-                            _currentUser.email ??
-                            'Tidak ada email',
-                      ),
-                      _buildInfoRow(
-                        icon: Icons.fingerprint,
-                        label: 'Firebase UID',
-                        value: _currentUser.uid,
-                      ),
-                      _buildInfoRow(
-                        icon: Icons.verified_outlined,
-                        label: 'Email Terverifikasi',
-                        value: _currentUser.emailVerified ? 'Ya' : 'Tidak',
-                        valueColor: _currentUser.emailVerified
-                            ? Colors.green.shade700
-                            : const Color(0xFFE65100),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(height: 16),
-              FcmTokenCard(isRegistered: _deviceRegistered),
-            ],
-          ),
-        ),
       ),
     );
   }

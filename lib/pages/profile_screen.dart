@@ -130,7 +130,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Profil berhasil diperbarui!'),
-          backgroundColor: Color(0xFFEF6C00),
+          backgroundColor: Color(0xFF008069),
         ),
       );
       Navigator.of(context).pop(updated);
@@ -162,7 +162,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       ),
       body: _isLoading
           ? const Center(
-              child: CircularProgressIndicator(color: Color(0xFFEF6C00)),
+              child: CircularProgressIndicator(color: Color(0xFF008069)),
             )
           : (_profile == null && _loadError != null)
           ? Center(
@@ -174,7 +174,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     Icon(
                       Icons.cloud_off_rounded,
                       size: 56,
-                      color: Colors.orange.shade300,
+                      color: Colors.teal.shade300,
                     ),
                     const SizedBox(height: 16),
                     Text(
@@ -213,7 +213,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             style: TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.bold,
-                              color: Color(0xFFE65100),
+                              color: Color(0xFF008069),
                             ),
                           ),
                           const SizedBox(height: 4),
@@ -234,7 +234,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               hintText: 'Contoh: Daffa Dermawan',
                               prefixIcon: const Icon(
                                 Icons.person_outline,
-                                color: Color(0xFFEF6C00),
+                                color: Color(0xFF008069),
                               ),
                               errorText: _fieldErrors['name'],
                             ),
@@ -248,7 +248,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               hintText: '5-20 karakter huruf/angka',
                               prefixIcon: const Icon(
                                 Icons.badge_outlined,
-                                color: Color(0xFFEF6C00),
+                                color: Color(0xFF008069),
                               ),
                               errorText: _fieldErrors['nim'],
                             ),
@@ -263,7 +263,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               hintText: 'Contoh: Teknik Informatika',
                               prefixIcon: const Icon(
                                 Icons.school_outlined,
-                                color: Color(0xFFEF6C00),
+                                color: Color(0xFF008069),
                               ),
                               errorText: _fieldErrors['prodi'],
                             ),
@@ -278,7 +278,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               hintText: 'Contoh: 2024',
                               prefixIcon: const Icon(
                                 Icons.calendar_today_outlined,
-                                color: Color(0xFFEF6C00),
+                                color: Color(0xFF008069),
                               ),
                               errorText: _fieldErrors['angkatan'],
                             ),
@@ -293,7 +293,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               hintText: 'Contoh: 081234567890',
                               prefixIcon: const Icon(
                                 Icons.phone_outlined,
-                                color: Color(0xFFEF6C00),
+                                color: Color(0xFF008069),
                               ),
                               errorText: _fieldErrors['phone'],
                             ),
@@ -334,14 +334,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
-          colors: [Color(0xFFFF9800), Color(0xFFE65100)],
+          colors: [Color(0xFF1DAA61), Color(0xFF008069)],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
         borderRadius: BorderRadius.circular(18),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFFEF6C00).withValues(alpha: 0.25),
+            color: const Color(0xFF008069).withValues(alpha: 0.25),
             blurRadius: 12,
             offset: const Offset(0, 5),
           ),

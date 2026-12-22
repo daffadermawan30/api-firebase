@@ -116,14 +116,14 @@ class _NotificationDetailScreenState extends State<NotificationDetailScreen> {
             padding: const EdgeInsets.all(24),
             decoration: BoxDecoration(
               gradient: const LinearGradient(
-                colors: [Color(0xFFFF9800), Color(0xFFE65100)],
+                colors: [Color(0xFF1DAA61), Color(0xFF008069)],
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
               ),
               borderRadius: BorderRadius.circular(20),
               boxShadow: [
                 BoxShadow(
-                  color: const Color(0xFFEF6C00).withValues(alpha: 0.25),
+                  color: const Color(0xFF008069).withValues(alpha: 0.25),
                   blurRadius: 14,
                   offset: const Offset(0, 6),
                 ),
@@ -212,7 +212,7 @@ class _NotificationDetailScreenState extends State<NotificationDetailScreen> {
                 width: 4,
                 height: 20,
                 decoration: BoxDecoration(
-                  color: const Color(0xFFEF6C00),
+                  color: const Color(0xFF008069),
                   borderRadius: BorderRadius.circular(4),
                 ),
               ),
@@ -234,7 +234,7 @@ class _NotificationDetailScreenState extends State<NotificationDetailScreen> {
                 padding: const EdgeInsets.all(20),
                 child: Row(
                   children: [
-                    Icon(Icons.info_outline, color: Colors.orange.shade400),
+                    Icon(Icons.info_outline, color: Colors.teal.shade400),
                     const SizedBox(width: 12),
                     const Text('Tidak ada data tambahan.'),
                   ],
@@ -249,12 +249,12 @@ class _NotificationDetailScreenState extends State<NotificationDetailScreen> {
                   leading: Container(
                     padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
-                      color: Colors.orange.shade50,
+                      color: Colors.teal.shade50,
                       borderRadius: BorderRadius.circular(10),
                     ),
                     child: const Icon(
                       Icons.label_outline_rounded,
-                      color: Color(0xFFEF6C00),
+                      color: Color(0xFF008069),
                       size: 20,
                     ),
                   ),
@@ -262,7 +262,7 @@ class _NotificationDetailScreenState extends State<NotificationDetailScreen> {
                     e.key,
                     style: const TextStyle(
                       fontWeight: FontWeight.w600,
-                      color: Color(0xFFE65100),
+                      color: Color(0xFF008069),
                     ),
                   ),
                   subtitle: Text(

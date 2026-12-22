@@ -60,7 +60,7 @@ class _LoginScreenState extends State<LoginScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('URL Server disimpan: ${ApiConfig.baseUrl}'),
-          backgroundColor: const Color(0xFFEF6C00),
+          backgroundColor: const Color(0xFF008069),
         ),
       );
     }
@@ -81,14 +81,14 @@ class _LoginScreenState extends State<LoginScreen> {
                   height: 84,
                   decoration: BoxDecoration(
                     gradient: const LinearGradient(
-                      colors: [Color(0xFFFF9800), Color(0xFFE65100)],
+                      colors: [Color(0xFF1DAA61), Color(0xFF008069)],
                       begin: Alignment.topLeft,
                       end: Alignment.bottomRight,
                     ),
                     borderRadius: BorderRadius.circular(24),
                     boxShadow: [
                       BoxShadow(
-                        color: const Color(0xFFEF6C00).withValues(alpha: 0.3),
+                        color: const Color(0xFF008069).withValues(alpha: 0.3),
                         blurRadius: 16,
                         offset: const Offset(0, 8),
                       ),
@@ -106,7 +106,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   style: TextStyle(
                     fontSize: 26,
                     fontWeight: FontWeight.bold,
-                    color: Color(0xFF3E2723),
+                    color: Color(0xFF1B2B28),
                   ),
                 ),
                 const SizedBox(height: 6),
@@ -132,7 +132,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             labelText: 'Email',
                             prefixIcon: Icon(
                               Icons.email_outlined,
-                              color: Color(0xFFEF6C00),
+                              color: Color(0xFF008069),
                             ),
                           ),
                         ),
@@ -145,7 +145,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             labelText: 'Password',
                             prefixIcon: const Icon(
                               Icons.lock_outline,
-                              color: Color(0xFFEF6C00),
+                              color: Color(0xFF008069),
                             ),
                             suffixIcon: IconButton(
                               icon: Icon(
@@ -219,7 +219,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       icon: const Icon(
                         Icons.dns_outlined,
                         size: 18,
-                        color: Color(0xFFE65100),
+                        color: Color(0xFF008069),
                       ),
                       label: Text(
                         'Server API: $url',

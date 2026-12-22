@@ -1,7 +1,8 @@
-import 'package:flutter/material.dart';
-import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter/material.dart';
+
 import 'api/api_config.dart';
 import 'firebase_options.dart';
 import 'pages/login_screen.dart';
@@ -24,35 +25,32 @@ class MyApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const primaryOrange = Color(0xFFEF6C00);
-    const softBackground = Color(0xFFFFF8F2);
+    const primaryGreen = Color(0xFF008069);
 
     return MaterialApp(
       title: 'Latihan Firebase',
       navigatorKey: navigatorKey,
       debugShowCheckedModeBanner: false,
+      // [Materi 10] Tema hijau ala WhatsApp untuk SELURUH aplikasi
       theme: ThemeData(
         useMaterial3: true,
-        colorSchemeSeed: primaryOrange,
-        scaffoldBackgroundColor: softBackground,
-        appBarTheme: const AppBarTheme(
-          backgroundColor: primaryOrange,
-          foregroundColor: Colors.white,
-          elevation: 0,
-          centerTitle: true,
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: primaryGreen,
+          primary: primaryGreen,
         ),
-        cardTheme: CardThemeData(
-          color: Colors.white,
-          elevation: 2,
-          shadowColor: primaryOrange.withValues(alpha: 0.14),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-            side: BorderSide(color: Colors.orange.shade100),
-          ),
+        scaffoldBackgroundColor: const Color(0xFFF7F8FA),
+        appBarTheme: const AppBarTheme(
+          backgroundColor: primaryGreen, // AppBar hijau
+          foregroundColor: Colors.white, // judul & ikon putih
+          elevation: 0,
+        ),
+        floatingActionButtonTheme: const FloatingActionButtonThemeData(
+          backgroundColor: Color(0xFF1DAA61),
+          foregroundColor: Colors.white,
         ),
         elevatedButtonTheme: ElevatedButtonThemeData(
           style: ElevatedButton.styleFrom(
-            backgroundColor: primaryOrange,
+            backgroundColor: primaryGreen,
             foregroundColor: Colors.white,
             elevation: 0,
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
@@ -67,22 +65,22 @@ class MyApp extends StatelessWidget {
         ),
         inputDecorationTheme: InputDecorationTheme(
           filled: true,
-          fillColor: const Color(0xFFFFFBF7),
+          fillColor: Colors.white,
           contentPadding: const EdgeInsets.symmetric(
             horizontal: 16,
             vertical: 14,
           ),
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(12),
-            borderSide: BorderSide(color: Colors.orange.shade200),
+            borderSide: BorderSide(color: Colors.grey.shade300),
           ),
           enabledBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(12),
-            borderSide: BorderSide(color: Colors.orange.shade200),
+            borderSide: BorderSide(color: Colors.grey.shade300),
           ),
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(12),
-            borderSide: const BorderSide(color: primaryOrange, width: 1.8),
+            borderSide: const BorderSide(color: primaryGreen, width: 1.8),
           ),
         ),
       ),
@@ -102,7 +100,7 @@ class AuthWrapper extends StatelessWidget {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const Scaffold(
             body: Center(
-              child: CircularProgressIndicator(color: Color(0xFFEF6C00)),
+              child: CircularProgressIndicator(color: Color(0xFF008069)),
             ),
           );
         }

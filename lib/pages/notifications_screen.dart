@@ -129,7 +129,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                 ? '$updated notifikasi ditandai sudah dibaca.'
                 : 'Semua notifikasi sudah dibaca.',
           ),
-          backgroundColor: const Color(0xFFEF6C00),
+          backgroundColor: const Color(0xFF008069),
         ),
       );
     } on ApiException catch (e) {
@@ -204,13 +204,13 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         children: [
           Container(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-            color: const Color(0xFFFFF8F2),
+            color: const Color(0xFFF7F8FA),
             child: Row(
               children: [
                 ChoiceChip(
                   label: const Text('Semua'),
                   selected: !_onlyUnread,
-                  selectedColor: const Color(0xFFEF6C00),
+                  selectedColor: const Color(0xFF008069),
                   labelStyle: TextStyle(
                     color: !_onlyUnread
                         ? Colors.white
@@ -223,7 +223,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                 ChoiceChip(
                   label: Text('Belum dibaca ($_unreadCount)'),
                   selected: _onlyUnread,
-                  selectedColor: const Color(0xFFEF6C00),
+                  selectedColor: const Color(0xFF008069),
                   labelStyle: TextStyle(
                     color: _onlyUnread ? Colors.white : const Color(0xFF4E342E),
                     fontWeight: FontWeight.w600,
@@ -235,7 +235,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           ),
           Expanded(
             child: RefreshIndicator(
-              color: const Color(0xFFEF6C00),
+              color: const Color(0xFF008069),
               onRefresh: () => _loadNotifications(silent: true),
               child: _buildBody(),
             ),
@@ -248,7 +248,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   Widget _buildBody() {
     if (_isLoading) {
       return const Center(
-        child: CircularProgressIndicator(color: Color(0xFFEF6C00)),
+        child: CircularProgressIndicator(color: Color(0xFF008069)),
       );
     }
 
@@ -257,7 +257,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         padding: const EdgeInsets.all(24),
         children: [
           const SizedBox(height: 48),
-          Icon(Icons.cloud_off_rounded, size: 56, color: Colors.orange.shade300),
+          Icon(Icons.cloud_off_rounded, size: 56, color: Colors.teal.shade300),
           const SizedBox(height: 16),
           Text(
             _errorMessage!,
@@ -286,7 +286,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                 ? Icons.mark_email_read_outlined
                 : Icons.notifications_none_rounded,
             size: 64,
-            color: Colors.orange.shade300,
+            color: Colors.teal.shade300,
           ),
           const SizedBox(height: 16),
           Text(
@@ -346,7 +346,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     final isUnread = !item.isRead;
 
     return Card(
-      color: isUnread ? const Color(0xFFFFF3E0) : Colors.white,
+      color: isUnread ? const Color(0xFFE7F6F2) : Colors.white,
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
         onTap: () => _openNotification(item),
@@ -359,15 +359,15 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
                   color: isUnread
-                      ? const Color(0xFFEF6C00)
-                      : Colors.orange.shade50,
+                      ? const Color(0xFF008069)
+                      : Colors.teal.shade50,
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Icon(
                   isUnread
                       ? Icons.notifications_active_rounded
                       : Icons.notifications_none_rounded,
-                  color: isUnread ? Colors.white : const Color(0xFFEF6C00),
+                  color: isUnread ? Colors.white : const Color(0xFF008069),
                   size: 22,
                 ),
               ),
@@ -396,7 +396,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                             height: 10,
                             margin: const EdgeInsets.only(left: 8),
                             decoration: const BoxDecoration(
-                              color: Color(0xFFEF6C00),
+                              color: Color(0xFF008069),
                               shape: BoxShape.circle,
                             ),
                           ),
@@ -436,7 +436,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                           ),
                           decoration: BoxDecoration(
                             color: isUnread
-                                ? const Color(0xFFEF6C00).withValues(alpha: 0.14)
+                                ? const Color(0xFF008069).withValues(alpha: 0.14)
                                 : Colors.green.shade50,
                             borderRadius: BorderRadius.circular(12),
                           ),
@@ -446,7 +446,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                               fontSize: 10,
                               fontWeight: FontWeight.w600,
                               color: isUnread
-                                  ? const Color(0xFFE65100)
+                                  ? const Color(0xFF008069)
                                   : Colors.green.shade700,
                             ),
                           ),
