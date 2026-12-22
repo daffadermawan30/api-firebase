@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 import '../models/app_notification.dart';
+import '../models/chat.dart';
 import '../models/device_info.dart';
 import '../models/user_profile.dart';
 import 'api_config.dart';
@@ -363,5 +364,120 @@ class ApiService {
       return int.tryParse(data['updated'].toString()) ?? 0;
     }
     return 0;
+  }
+
+  // =========================================================================
+  // BAGIAN 3 — [Materi 10] Chat
+  // =========================================================================
+
+  /// `GET /api/me/contacts?search=` — user aktif yang bisa diajak chat.
+  static Future<List<ChatUser>> getContacts({String search = ''}) async {
+    final query = search.isEmpty ? null : {'search': search};
+    final body = await _authenticatedRequest(
+      (headers) => http.get(
+        _uri('/me/contacts', queryParameters: query),
+        headers: headers,
+      ),
+    );
+    final rawList = body['data'] is List ? body['data'] as List : const [];
+    return rawList
+        .whereType<Map>()
+        .map((e) => ChatUser.fromJson(Map<String, dynamic>.from(e)))
+        .toList();
+  }
+
+  /// `GET /api/me/chats` — daftar percakapan + total belum dibaca.
+  static Future<ChatList> getChats() async {
+    final body = await _authenticatedRequest(
+      (headers) => http.get(_uri('/me/chats'), headers: headers),
+    );
+    final rawList = body['data'] is List ? body['data'] as List : const [];
+    final items = rawList
+        .whereType<Map>()
+        .map((e) => Conversation.fromJson(Map<String, dynamic>.from(e)))
+        .toList();
+    final totalUnread = body['total_unread'] is int
+        ? body['total_unread'] as int
+        : int.tryParse(body['total_unread']?.toString() ?? '0') ?? 0;
+    return ChatList(items: items, totalUnread: totalUnread);
+  }
+
+  /// `POST /api/me/chats` — buka chat dengan user lain (dibuat jika belum ada).
+  static Future<Conversation> openChat(int userId) async {
+    final body = await _authenticatedRequest(
+      (headers) => http.post(
+        _uri('/me/chats'),
+        headers: headers,
+        body: jsonEncode({'user_id': userId}),
+      ),
+      withJson: true,
+    );
+    return Conversation.fromJson(
+      Map<String, dynamic>.from(body['data'] as Map),
+    );
+  }
+
+  /// `GET /api/me/chats/<id>/messages`
+  /// - `afterId`  → hanya pesan BARU setelah id ini (polling)
+  /// - `beforeId` → pesan LAMA sebelum id ini (scroll ke atas)
+  static Future<MessagePage> getMessages(
+    int chatId, {
+    int? afterId,
+    int? beforeId,
+  }) async {
+    final query = <String, String>{
+      if (afterId != null) 'after_id': afterId.toString(),
+      if (beforeId != null) 'before_id': beforeId.toString(),
+    };
+    final body = await _authenticatedRequest(
+      (headers) => http.get(
+        _uri('/me/chats/$chatId/messages', queryParameters: query),
+        headers: headers,
+      ),
+    );
+    final rawList = body['data'] is List ? body['data'] as List : const [];
+    final messages = rawList
+        .whereType<Map>()
+        .map((e) => ChatMessage.fromJson(Map<String, dynamic>.from(e)))
+        .toList();
+    return MessagePage(
+      messages: messages,
+      deliveredUpTo: body['delivered_up_to'] as int? ?? 0,
+      readUpTo: body['read_up_to'] as int? ?? 0,
+      hasMore: body['has_more'] as bool? ?? false,
+      peer: body['peer'] == null
+          ? null
+          : ChatUser.fromJson(Map<String, dynamic>.from(body['peer'] as Map)),
+    );
+  }
+
+  /// `POST /api/me/chats/<id>/messages` — kirim pesan.
+  /// `clientId` yang sama boleh dikirim ulang: server tidak akan membuat pesan dobel.
+  static Future<ChatMessage> sendMessage(
+    int chatId,
+    String text,
+    String clientId,
+  ) async {
+    final body = await _authenticatedRequest(
+      (headers) => http.post(
+        _uri('/me/chats/$chatId/messages'),
+        headers: headers,
+        body: jsonEncode({'body': text, 'client_id': clientId}),
+      ),
+      withJson: true,
+    );
+    return ChatMessage.fromJson(
+      Map<String, dynamic>.from(body['data'] as Map),
+    );
+  }
+
+  /// `PATCH /api/me/chats/<id>/read` — tandai semua pesan di chat ini sudah dibaca.
+  static Future<void> markChatRead(int chatId) async {
+    await _authenticatedRequest(
+      (headers) => http.patch(
+        _uri('/me/chats/$chatId/read'),
+        headers: headers,
+      ),
+    );
   }
 }
