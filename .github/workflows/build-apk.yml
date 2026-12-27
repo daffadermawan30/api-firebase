@@ -3,6 +3,7 @@ name: Build Debug APK
 on:
   push:
     branches:
+      - pertemuan13
       - pertemuan11
       - pertemuan9
       - main
