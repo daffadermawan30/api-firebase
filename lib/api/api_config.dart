@@ -14,7 +14,7 @@ class ApiConfig {
   static const String _envBaseUrl = String.fromEnvironment('API_BASE_URL');
 
   /// Default fallback saat belum ada URL tunnel / `--dart-define` yang disetel.
-  static const String fallbackBaseUrl = 'http://10.0.2.2:5000/api';
+  static const String fallbackBaseUrl = 'https://enchilada-dipper-fiddle.ngrok-free.dev/api';
 
   static String? _savedUrl;
 
