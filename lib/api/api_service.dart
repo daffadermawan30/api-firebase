@@ -8,6 +8,7 @@ import 'package:http/http.dart' as http;
 import '../models/app_notification.dart';
 import '../models/chat.dart';
 import '../models/device_info.dart';
+import '../models/run.dart';
 import '../models/user_profile.dart';
 import 'api_config.dart';
 import 'api_exception.dart';
@@ -478,6 +479,71 @@ class ApiService {
         _uri('/me/chats/$chatId/read'),
         headers: headers,
       ),
+    );
+  }
+
+  // =========================================================================
+  // BAGIAN 4 — [Materi 12] Pelacak lari
+  // =========================================================================
+
+  /// `POST /api/me/runs` — simpan satu lari (ringkasan + semua titik GPS).
+  /// `clientId` yang sama boleh dikirim ulang: server tidak membuat data dobel.
+  static Future<RunSummary> saveRun(NewRun run) async {
+    final body = await _authenticatedRequest(
+      (headers) => http.post(
+        _uri('/me/runs'),
+        headers: headers,
+        body: jsonEncode(run.toJson()),
+      ),
+      withJson: true,
+    );
+    return RunSummary.fromJson(
+      Map<String, dynamic>.from(body['data'] as Map),
+    );
+  }
+
+  /// `GET /api/me/runs` — riwayat lari saya + total.
+  /// `beforeId` → halaman berikutnya (lari yang lebih lama).
+  static Future<RunHistoryPage> getRuns({int? beforeId, int limit = 20}) async {
+    final query = <String, String>{
+      'limit': limit.toString(),
+      if (beforeId != null) 'before_id': beforeId.toString(),
+    };
+    final body = await _authenticatedRequest(
+      (headers) => http.get(
+        _uri('/me/runs', queryParameters: query),
+        headers: headers,
+      ),
+    );
+    final rawList = body['data'] is List ? body['data'] as List : const [];
+    final items = rawList
+        .whereType<Map>()
+        .map((item) => RunSummary.fromJson(Map<String, dynamic>.from(item)))
+        .toList();
+    final summary = body['summary'] is Map
+        ? Map<String, dynamic>.from(body['summary'] as Map)
+        : null;
+    return RunHistoryPage(
+      items: items,
+      hasMore: body['has_more'] as bool? ?? false,
+      totals: RunTotals.fromJson(summary),
+    );
+  }
+
+  /// `GET /api/me/runs/{id}` — detail + jalur lengkap.
+  static Future<RunDetail> getRun(int runId) async {
+    final body = await _authenticatedRequest(
+      (headers) => http.get(_uri('/me/runs/$runId'), headers: headers),
+    );
+    return RunDetail.fromJson(
+      Map<String, dynamic>.from(body['data'] as Map),
+    );
+  }
+
+  /// `DELETE /api/me/runs/{id}` — hapus satu riwayat lari.
+  static Future<void> deleteRun(int runId) async {
+    await _authenticatedRequest(
+      (headers) => http.delete(_uri('/me/runs/$runId'), headers: headers),
     );
   }
 }
