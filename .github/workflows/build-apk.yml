@@ -1,48 +1,195 @@
-name: Build Debug APK
+name: Build APK
 
 on:
   push:
-    branches:
-      - pertemuan13
-      - pertemuan12
-      - pertemuan11
-      - pertemuan9
-      - main
-  workflow_dispatch:
+    branches: [main, pertemuan13, branch14]
+    tags: ["v*"] # contoh: v1.0.1 -> APK juga masuk ke GitHub Releases
+  pull_request:
+    branches: [main, pertemuan13, branch14]
+  workflow_dispatch: # tombol "Run workflow" di tab Actions
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FLUTTER_VERSION: "3.47.5" # sama dengan versi Flutter lokal
+  APP_DIR: "."
 
 jobs:
-  build-android-debug:
+  build:
     runs-on: ubuntu-latest
-
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+      - name: Ambil kode
+        uses: actions/checkout@v7
 
-      - name: Setup Java 17
-        uses: actions/setup-java@v4
+      - name: Pasang Java 17
+        uses: actions/setup-java@v6
         with:
-          distribution: 'temurin'
-          java-version: '17'
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
 
-      - name: Setup Flutter 3.47.5
+      - name: Pasang Flutter
         uses: subosito/flutter-action@v2
         with:
-          flutter-version: '3.47.5'
-          channel: 'stable'
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
           cache: true
 
       - name: Accept Android SDK licenses
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses || true
 
-      - name: Install dependencies
+      - name: Unduh dependensi
+        working-directory: ${{ env.APP_DIR }}
         run: flutter pub get
 
-      - name: Build Debug APK
-        run: flutter build apk --debug
+      - name: Analisis kode
+        working-directory: ${{ env.APP_DIR }}
+        run: flutter analyze
 
-      - name: Upload Debug APK Artifact
-        uses: actions/upload-artifact@v4
+      - name: Jalankan test
+        working-directory: ${{ env.APP_DIR }}
+        run: flutter test
+
+      # Opsional: hanya aktif bila secret ANDROID_KEYSTORE_BASE64 sudah diisi.
+      - name: Siapkan keystore
+        working-directory: ${{ env.APP_DIR }}
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "::warning::Secret keystore belum diisi. APK ditandatangani dengan debug key."
+            exit 0
+          fi
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > android/app/upload-keystore.jks
+          {
+            printf 'storeFile=upload-keystore.jks\n'
+            printf 'storePassword=%s\n' "$STORE_PASSWORD"
+            printf 'keyPassword=%s\n' "$KEY_PASSWORD"
+            printf 'keyAlias=%s\n' "$KEY_ALIAS"
+          } > android/key.properties
+
+      - name: Build APK release
+        working-directory: ${{ env.APP_DIR }}
+        env:
+          API_BASE_URL: ${{ secrets.API_BASE_URL }}
+        run: |
+          if [ -n "$API_BASE_URL" ]; then
+            flutter build apk --release --build-number="$GITHUB_RUN_NUMBER" --dart-define="API_BASE_URL=$API_BASE_URL"
+          else
+            flutter build apk --release --build-number="$GITHUB_RUN_NUMBER"
+          fi
+
+      - name: Simpan APK sebagai artifact
+        uses: actions/upload-artifact@v7
         with:
-          name: api-dart-debug-apk
-          path: build/app/outputs/flutter-apk/app-debug.apk
+          name: app-release-apk
+          path: ${{ env.APP_DIR }}/build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
           retention-days: 14
+
+  maestro-test:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Ambil kode
+        uses: actions/checkout@v7
+
+      - name: Ambil APK hasil build
+        uses: actions/download-artifact@v8
+        with:
+          name: app-release-apk
+
+      - name: Aktifkan KVM untuk Emulator Android
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Pasang ffmpeg dan Maestro CLI
+        run: |
+          sudo apt-get update && sudo apt-get install -y ffmpeg
+          curl -Ls "https://get.maestro.mobile.dev" | bash
+          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+
+      - name: Jalankan Emulator & Maestro UI Test (Rekam Layar + Log CLI)
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          ram-size: 4096M
+          script: |
+            export PATH="$HOME/.maestro/bin:$PATH"
+            adb wait-for-device
+            adb install -r app-release.apk
+            mkdir -p maestro-output
+
+            set +e
+            # Rekam layar aplikasi Flutter + status langkah CLI Maestro ke MP4
+            maestro record --local .maestro/smoke_test.yaml maestro-output/maestro-recording.mp4 2>&1 | tee maestro-output/maestro-cli.log
+            MAESTRO_EXIT=${PIPESTATUS[0]}
+
+            # Fallback otomatis jika maestro record --local tidak menghasilkan MP4 di runner headless
+            if [ ! -s maestro-output/maestro-recording.mp4 ]; then
+              echo "::warning::maestro record --local tidak menghasilkan MP4; menjalankan fallback adb screenrecord + maestro test."
+              adb shell screenrecord --time-limit 180 /sdcard/maestro-recording.mp4 &
+              REC_PID=$!
+              sleep 2
+              maestro test .maestro/smoke_test.yaml 2>&1 | tee -a maestro-output/maestro-cli.log
+              MAESTRO_EXIT=${PIPESTATUS[0]}
+              adb shell pkill -2 screenrecord || true
+              sleep 3
+              kill "$REC_PID" 2>/dev/null || true
+              adb pull /sdcard/maestro-recording.mp4 maestro-output/maestro-recording.mp4 || true
+            fi
+
+            exit "$MAESTRO_EXIT"
+
+      - name: Simpan Video Rekaman & Log Maestro sebagai artifact
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: maestro-test-results
+          path: |
+            maestro-output/
+            ~/.maestro/tests/
+          if-no-files-found: warn
+          retention-days: 14
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [build, maestro-test]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Ambil APK
+        uses: actions/download-artifact@v8
+        with:
+          name: app-release-apk
+
+      - name: Terbitkan ke GitHub Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mv app-release.apk "app-$GITHUB_REF_NAME.apk"
+          gh release create "$GITHUB_REF_NAME" "app-$GITHUB_REF_NAME.apk" \
+            --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --generate-notes
