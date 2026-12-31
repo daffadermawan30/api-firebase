@@ -53,3 +53,22 @@ fcmsender.exe
 fcmsender-linux
 fcmsender-mac
 
+# Android lokal
+/android/.gradle/
+/android/local.properties
+/android/.kotlin/
+
+# Rahasia: jangan pernah di-commit
+key.properties
+*.jks
+*.keystore
+.env
+.env.*
+!.env.example
+
+# Hasil build & output testing lokal
+*.apk
+*.aab
+maestro-output/
+
+
