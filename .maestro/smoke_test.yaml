@@ -1,0 +1,40 @@
+appId: com.example.api_dart
+---
+- launchApp:
+    clearState: true
+    permissions:
+      all: allow
+
+# 1. Pastikan halaman Login terbuka dengan benar
+- extendedWaitUntil:
+    visible: "Masuk dengan akun Email & Password Anda"
+    timeout: 30000
+- assertVisible: "Email"
+- assertVisible: "Password"
+- assertVisible: "Server API:.*"
+
+# 2. Uji dialog Pengaturan URL Server API
+- tapOn: "Server API:.*"
+- extendedWaitUntil:
+    visible: "URL Server API"
+    timeout: 10000
+- assertVisible: "Tes Koneksi.*"
+- tapOn: "Reset"
+- assertVisible: "URL dikembalikan ke default."
+- tapOn: "Simpan"
+- extendedWaitUntil:
+    visible: "URL Server disimpan:.*"
+    timeout: 10000
+
+# 3. Uji interaksi form Email & Password serta validasi Login
+- tapOn: "Email"
+- inputText: "demo@kampus.ac.id"
+- tapOn: "Password"
+- inputText: "salah123"
+- hideKeyboard
+- tapOn:
+    text: "Login"
+    index: 1
+- waitForAnimationToEnd:
+    timeout: 10000
+- assertVisible: "Masuk dengan akun Email & Password Anda"
