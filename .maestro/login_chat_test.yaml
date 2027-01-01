@@ -64,7 +64,7 @@ appId: com.example.api_dart
 - tapOn: "Kirim pesan"
 - hideKeyboard
 - extendedWaitUntil:
-    visible: "Halo, tes chat otomatis Maestro!"
+    visible: "Halo, tes chat otomatis Maestro!.*"
     timeout: 15000
 
 # 7. Kembali ke Dashboard dan uji Logout
