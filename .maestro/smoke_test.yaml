@@ -26,12 +26,32 @@ appId: com.example.api_dart
     visible: "URL Server disimpan:.*"
     timeout: 10000
 
-# 3. Uji interaksi form Email & Password serta validasi Login
+# 3. Uji mode Daftar Akun & validasi form pendaftaran
+- tapOn: "Belum punya akun\\? Daftar"
+- extendedWaitUntil:
+    visible: "Daftar Akun"
+    timeout: 10000
+- assertVisible: "Nama Lengkap"
+- assertVisible: "Konfirmasi Password"
+- tapOn: "Nama Lengkap"
+- inputText: "Teman Uji"
 - tapOn: "Email"
-- inputText: "demo@kampus.ac.id"
+- inputText: "teman@kampus.ac.id"
 - tapOn: "Password"
-- inputText: "salah123"
+- inputText: "rahasia123"
+- tapOn: "Konfirmasi Password"
+- inputText: "tidakcocok"
 - hideKeyboard
+- tapOn: "Daftar"
+- extendedWaitUntil:
+    visible: "Konfirmasi password tidak cocok."
+    timeout: 10000
+- tapOn: "Sudah punya akun\\? Masuk"
+- extendedWaitUntil:
+    visible: "Masuk dengan akun Email & Password Anda"
+    timeout: 10000
+
+# 4. Uji validasi form Login
 - tapOn:
     text: "Login"
     index: 1

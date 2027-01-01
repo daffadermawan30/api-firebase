@@ -2,6 +2,8 @@ import 'package:api_dart/api/api_config.dart';
 import 'package:api_dart/api/api_exception.dart';
 import 'package:api_dart/models/app_notification.dart';
 import 'package:api_dart/models/user_profile.dart';
+import 'package:api_dart/pages/login_screen.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -117,6 +119,66 @@ void main() {
         fieldErrors: {'nim': 'NIM sudah terdaftar'},
       );
       expect(err409.isConflict, isTrue);
+    });
+  });
+
+  group('LoginScreen - Mode Daftar Akun', () {
+    testWidgets('dapat beralih antara mode Login dan Daftar Akun', (
+      tester,
+    ) async {
+      await tester.pumpWidget(const MaterialApp(home: LoginScreen()));
+
+      expect(find.text('Masuk dengan akun Email & Password Anda'), findsOneWidget);
+      final toRegister = find.text('Belum punya akun? Daftar');
+      expect(toRegister, findsOneWidget);
+
+      await tester.ensureVisible(toRegister);
+      await tester.tap(toRegister);
+      await tester.pump();
+
+      expect(find.text('Daftar Akun'), findsOneWidget);
+      expect(find.text('Nama Lengkap'), findsOneWidget);
+      expect(find.text('Konfirmasi Password'), findsOneWidget);
+      final toLogin = find.text('Sudah punya akun? Masuk');
+      expect(toLogin, findsOneWidget);
+
+      await tester.ensureVisible(toLogin);
+      await tester.tap(toLogin);
+      await tester.pump();
+
+      expect(find.text('Masuk dengan akun Email & Password Anda'), findsOneWidget);
+      expect(find.text('Konfirmasi Password'), findsNothing);
+    });
+
+    testWidgets('memvalidasi panjang password dan konfirmasi password saat daftar', (
+      tester,
+    ) async {
+      await tester.pumpWidget(const MaterialApp(home: LoginScreen()));
+
+      final toRegister = find.text('Belum punya akun? Daftar');
+      await tester.ensureVisible(toRegister);
+      await tester.tap(toRegister);
+      await tester.pump();
+
+      // Isi email dan password terlalu pendek (< 6 karakter)
+      await tester.enterText(find.byType(TextField).at(1), 'teman@kampus.ac.id');
+      await tester.enterText(find.byType(TextField).at(2), '12345');
+      await tester.enterText(find.byType(TextField).at(3), '12345');
+      final daftarButton = find.widgetWithText(ElevatedButton, 'Daftar');
+      await tester.ensureVisible(daftarButton);
+      await tester.tap(daftarButton);
+      await tester.pump();
+
+      expect(find.text('Password minimal 6 karakter.'), findsOneWidget);
+
+      // Isi password >= 6 karakter tapi konfirmasi tidak cocok
+      await tester.enterText(find.byType(TextField).at(2), 'rahasia123');
+      await tester.enterText(find.byType(TextField).at(3), 'berbeda123');
+      await tester.ensureVisible(daftarButton);
+      await tester.tap(daftarButton);
+      await tester.pump();
+
+      expect(find.text('Konfirmasi password tidak cocok.'), findsOneWidget);
     });
   });
 }
