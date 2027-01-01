@@ -2,8 +2,19 @@
 set -u
 
 export PATH="$HOME/.maestro/bin:$PATH"
+
+# Tunggu emulator selesai boot sepenuhnya & pastikan layar terbuka
 adb wait-for-device
-adb install -r app-release.apk
+until [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; do
+  sleep 2
+done
+adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
+adb shell input keyevent 82 >/dev/null 2>&1 || true
+
+# Install APK sekaligus berikan semua runtime permission (-g) agar tidak ada popup izin yang menghalangi UI test
+adb install -r -g app-release.apk
+adb shell pm grant com.example.api_dart android.permission.POST_NOTIFICATIONS >/dev/null 2>&1 || true
+
 mkdir -p maestro-output
 
 API_URL="${API_BASE_URL:-https://enchilada-dipper-fiddle.ngrok-free.dev/api}"
@@ -57,6 +68,11 @@ if [ ! -s maestro-output/maestro-recording.mp4 ]; then
   sleep 3
   kill "$REC_PID" 2>/dev/null || true
   adb pull /sdcard/maestro-recording.mp4 maestro-output/maestro-recording.mp4 || true
+fi
+
+# Jika gagal, simpan screenshot terakhir layar emulator untuk memudahkan investigasi
+if [ "$MAESTRO_EXIT" -ne 0 ]; then
+  adb exec-out screencap -p > maestro-output/failure-screen.png 2>/dev/null || true
 fi
 
 # Samarkan password di file log teks agar tidak terekspos di artifact

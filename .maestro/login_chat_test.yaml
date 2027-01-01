@@ -8,7 +8,7 @@ appId: com.example.api_dart
 # 1. Login dengan akun uji Firebase
 - extendedWaitUntil:
     visible: "Masuk dengan akun Email & Password Anda"
-    timeout: 30000
+    timeout: 45000
 - tapOn: "Email"
 - inputText: ${TEST_EMAIL}
 - tapOn: "Password"

@@ -8,7 +8,7 @@ appId: com.example.api_dart
 # 1. Pastikan halaman Login terbuka dengan benar
 - extendedWaitUntil:
     visible: "Masuk dengan akun Email & Password Anda"
-    timeout: 30000
+    timeout: 45000
 - assertVisible: "Email"
 - assertVisible: "Password"
 - assertVisible: "Server API:.*"
