@@ -15,18 +15,14 @@ appId: com.example.api_dart
 - extendedWaitUntil:
     visible: "Masuk dengan akun Email & Password Anda"
     timeout: 45000
-- tapOn: "Email"
+- tapOn:
+    id: "email_field"
 - inputText: ${TEST_EMAIL}
-- hideKeyboard
 - tapOn:
-    text: "Wait"
-    optional: true
-- tapOn: "Password"
+    id: "password_field"
 - inputText: ${TEST_PASSWORD}
-- hideKeyboard
 - tapOn:
-    text: "Login"
-    index: 1
+    id: "login_button"
 
 # 2. Pastikan masuk Dashboard dan sinkron dengan backend
 - extendedWaitUntil:
@@ -46,14 +42,13 @@ appId: com.example.api_dart
     visible: "Pilih kontak"
     timeout: 15000
 
-# 4. (Opsional) Cari kontak spesifik jika secret TEST_CHAT_TARGET diisi
+# 4. (Opsional) Cari kontak spesifik jika secret MAESTRO_CHAT_TARGET diisi
 - runFlow:
     when:
       true: ${TEST_CHAT_TARGET != 'NONE'}
     commands:
       - tapOn: "Cari nama, email, atau NIM"
       - inputText: ${TEST_CHAT_TARGET}
-      - hideKeyboard
       - waitForAnimationToEnd:
           timeout: 5000
 
@@ -72,7 +67,6 @@ appId: com.example.api_dart
 - tapOn: "Ketik pesan"
 - inputText: "Halo, tes chat otomatis Maestro!"
 - tapOn: "Kirim pesan"
-- hideKeyboard
 - extendedWaitUntil:
     visible: "Halo, tes chat otomatis Maestro!.*"
     timeout: 15000

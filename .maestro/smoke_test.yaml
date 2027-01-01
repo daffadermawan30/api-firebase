@@ -47,7 +47,6 @@ appId: com.example.api_dart
 - inputText: "rahasia123"
 - tapOn: "Konfirmasi Password"
 - inputText: "tidakcocok"
-- hideKeyboard
 - tapOn: "Daftar"
 - extendedWaitUntil:
     visible: "Konfirmasi password tidak cocok."

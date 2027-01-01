@@ -76,9 +76,11 @@ if [ ! -s maestro-output/maestro-recording.mp4 ]; then
   adb pull /sdcard/maestro-recording.mp4 maestro-output/maestro-recording.mp4 || true
 fi
 
-# Jika gagal, simpan screenshot terakhir layar emulator untuk memudahkan investigasi
+# Jika gagal, simpan screenshot & hirarki UI terakhir layar emulator untuk memudahkan investigasi
 if [ "$MAESTRO_EXIT" -ne 0 ]; then
   adb exec-out screencap -p > maestro-output/failure-screen.png 2>/dev/null || true
+  adb shell uiautomator dump /sdcard/failure-ui.xml >/dev/null 2>&1 || true
+  adb pull /sdcard/failure-ui.xml maestro-output/failure-ui.xml >/dev/null 2>&1 || true
 fi
 
 # Samarkan password di file log teks agar tidak terekspos di artifact
