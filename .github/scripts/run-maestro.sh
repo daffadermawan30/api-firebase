@@ -14,6 +14,7 @@ adb shell input keyevent 82 >/dev/null 2>&1 || true
 adb shell settings put global window_animation_scale 0 >/dev/null 2>&1 || true
 adb shell settings put global transition_animation_scale 0 >/dev/null 2>&1 || true
 adb shell settings put global animator_duration_scale 0 >/dev/null 2>&1 || true
+adb shell settings put secure show_ime_with_hard_keyboard 0 >/dev/null 2>&1 || true
 
 # Install APK sekaligus berikan semua runtime permission (-g) agar tidak ada popup izin yang menghalangi UI test
 adb install -r -g app-release.apk
