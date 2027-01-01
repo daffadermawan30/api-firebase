@@ -6,9 +6,37 @@ adb wait-for-device
 adb install -r app-release.apk
 mkdir -p maestro-output
 
+API_URL="${API_BASE_URL:-https://enchilada-dipper-fiddle.ngrok-free.dev/api}"
+API_URL="${API_URL%/}"
+case "$API_URL" in
+  */api) HEALTH_URL="${API_URL}/health" ;;
+  */api/health) HEALTH_URL="${API_URL}" ;;
+  *) HEALTH_URL="${API_URL}/api/health" ;;
+esac
+
+FLOW_FILE=".maestro/smoke_test.yaml"
+MAESTRO_ENV_ARGS=()
+
+if [ -n "${TEST_EMAIL:-}" ] && [ -n "${TEST_PASSWORD:-}" ]; then
+  echo "Memeriksa koneksi backend di ${HEALTH_URL}..."
+  if curl -sf --max-time 10 -H "ngrok-skip-browser-warning: true" "${HEALTH_URL}" > /dev/null; then
+    echo "Backend aktif! Menjalankan mode test: LOGIN + CHAT (.maestro/login_chat_test.yaml)"
+    FLOW_FILE=".maestro/login_chat_test.yaml"
+    CHAT_TARGET="${MAESTRO_CHAT_TARGET:-${TEST_CHAT_TARGET:-NONE}}"
+    if [ -z "$CHAT_TARGET" ]; then
+      CHAT_TARGET="NONE"
+    fi
+    MAESTRO_ENV_ARGS=(-e "TEST_EMAIL=${TEST_EMAIL}" -e "TEST_PASSWORD=${TEST_PASSWORD}" -e "TEST_CHAT_TARGET=${CHAT_TARGET}")
+  else
+    echo "::warning::Backend ngrok di ${HEALTH_URL} tidak dapat dijangkau. Fallback ke .maestro/smoke_test.yaml."
+  fi
+else
+  echo "::warning::Secret MAESTRO_TEST_EMAIL / MAESTRO_TEST_PASSWORD belum diisi. Fallback ke .maestro/smoke_test.yaml."
+fi
+
 set +e
 # Rekam layar aplikasi Flutter + status langkah CLI Maestro ke MP4
-maestro record --local .maestro/smoke_test.yaml 2>&1 | tee maestro-output/maestro-cli.log
+maestro record --local ${MAESTRO_ENV_ARGS[@]+"${MAESTRO_ENV_ARGS[@]}"} "$FLOW_FILE" 2>&1 | tee maestro-output/maestro-cli.log
 MAESTRO_EXIT=${PIPESTATUS[0]}
 
 # Salin file MP4 hasil maestro record (dari ~/.maestro/tests atau direktori kerja) ke maestro-output/
@@ -23,7 +51,7 @@ if [ ! -s maestro-output/maestro-recording.mp4 ]; then
   adb shell screenrecord --time-limit 180 /sdcard/maestro-recording.mp4 &
   REC_PID=$!
   sleep 2
-  maestro test .maestro/smoke_test.yaml 2>&1 | tee -a maestro-output/maestro-cli.log
+  maestro test ${MAESTRO_ENV_ARGS[@]+"${MAESTRO_ENV_ARGS[@]}"} "$FLOW_FILE" 2>&1 | tee -a maestro-output/maestro-cli.log
   MAESTRO_EXIT=${PIPESTATUS[0]}
   adb shell pkill -2 screenrecord || true
   sleep 3
@@ -31,6 +59,11 @@ if [ ! -s maestro-output/maestro-recording.mp4 ]; then
   adb pull /sdcard/maestro-recording.mp4 maestro-output/maestro-recording.mp4 || true
 fi
 
-echo "=== Ringkasan File Output Maestro ==="
+# Samarkan password di file log teks agar tidak terekspos di artifact
+if [ -n "${TEST_PASSWORD:-}" ] && [ -f maestro-output/maestro-cli.log ]; then
+  python3 -c 'import os, pathlib; p = pathlib.Path("maestro-output/maestro-cli.log"); p.write_text(p.read_text(errors="ignore").replace(os.environ["TEST_PASSWORD"], "********"))' || true
+fi
+
+echo "=== Ringkasan File Output Maestro (${FLOW_FILE}) ==="
 ls -lh maestro-output/ || true
 exit "$MAESTRO_EXIT"

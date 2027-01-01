@@ -105,17 +105,21 @@ class _ContactsScreenState extends State<ContactsScreen> {
                   itemBuilder: (_, i) {
                     final u = users[i];
                     final info = [u.nim, u.prodi].whereType<String>().join(' • ');
-                    return ListTile(
-                      leading: ChatAvatar(name: u.displayName, seed: u.id),
-                      title: Text(u.displayName),
-                      subtitle: Text(info.isEmpty ? u.email : info),
-                      trailing: u.role == 'mahasiswa'
-                          ? null
-                          : Chip(
-                              label: Text(u.role),
-                              visualDensity: VisualDensity.compact,
-                            ),
-                      onTap: () => _start(u),
+                    return Semantics(
+                      container: true,
+                      identifier: 'contact_item_$i',
+                      child: ListTile(
+                        leading: ChatAvatar(name: u.displayName, seed: u.id),
+                        title: Text(u.displayName),
+                        subtitle: Text(info.isEmpty ? u.email : info),
+                        trailing: u.role == 'mahasiswa'
+                            ? null
+                            : Chip(
+                                label: Text(u.role),
+                                visualDensity: VisualDensity.compact,
+                              ),
+                        onTap: () => _start(u),
+                      ),
                     );
                   },
                 );

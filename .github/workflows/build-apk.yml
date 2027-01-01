@@ -129,6 +129,11 @@ jobs:
 
       - name: Jalankan Emulator & Maestro UI Test (Rekam Layar + Log CLI)
         uses: reactivecircus/android-emulator-runner@v2
+        env:
+          API_BASE_URL: ${{ secrets.API_BASE_URL }}
+          TEST_EMAIL: ${{ secrets.MAESTRO_TEST_EMAIL }}
+          TEST_PASSWORD: ${{ secrets.MAESTRO_TEST_PASSWORD }}
+          MAESTRO_CHAT_TARGET: ${{ secrets.MAESTRO_CHAT_TARGET }}
         with:
           api-level: 34
           target: google_apis
@@ -143,9 +148,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: maestro-test-results
-          path: |
-            maestro-output/
-            ~/.maestro/tests/
+          path: maestro-output/
           if-no-files-found: warn
           retention-days: 14
 

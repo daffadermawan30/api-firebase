@@ -577,6 +577,7 @@ class _ChatRoomScreenState extends State<ChatRoomScreen>
               height: 48,
               child: FloatingActionButton(
                 heroTag: 'send',
+                tooltip: 'Kirim pesan',
                 shape: const CircleBorder(),
                 backgroundColor: ChatColors.primary,
                 foregroundColor: Colors.white,

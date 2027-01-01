@@ -1,0 +1,86 @@
+appId: com.example.api_dart
+---
+- launchApp:
+    clearState: true
+    permissions:
+      all: allow
+
+# 1. Login dengan akun uji Firebase
+- extendedWaitUntil:
+    visible: "Masuk dengan akun Email & Password Anda"
+    timeout: 30000
+- tapOn: "Email"
+- inputText: ${TEST_EMAIL}
+- tapOn: "Password"
+- inputText: ${TEST_PASSWORD}
+- hideKeyboard
+- tapOn:
+    text: "Login"
+    index: 1
+
+# 2. Pastikan masuk Dashboard dan sinkron dengan backend
+- extendedWaitUntil:
+    visible: "Dashboard"
+    timeout: 30000
+- extendedWaitUntil:
+    visible: "Chat"
+    timeout: 20000
+
+# 3. Buka daftar Chat lalu buka Pilih Kontak (Chat baru)
+- tapOn: "Chat"
+- extendedWaitUntil:
+    visible: "Chat baru"
+    timeout: 15000
+- tapOn: "Chat baru"
+- extendedWaitUntil:
+    visible: "Pilih kontak"
+    timeout: 15000
+
+# 4. (Opsional) Cari kontak spesifik jika secret TEST_CHAT_TARGET diisi
+- runFlow:
+    when:
+      true: ${TEST_CHAT_TARGET != 'NONE'}
+    commands:
+      - tapOn: "Cari nama, email, atau NIM"
+      - inputText: ${TEST_CHAT_TARGET}
+      - hideKeyboard
+      - waitForAnimationToEnd:
+          timeout: 5000
+
+# 5. Pilih kontak pertama di daftar dan buka ruang chat
+- extendedWaitUntil:
+    visible:
+      id: "contact_item_0"
+    timeout: 15000
+- tapOn:
+    id: "contact_item_0"
+
+# 6. Kirim pesan di ruang chat dan pastikan muncul di layar
+- extendedWaitUntil:
+    visible: "Ketik pesan"
+    timeout: 15000
+- tapOn: "Ketik pesan"
+- inputText: "Halo, tes chat otomatis Maestro!"
+- tapOn: "Kirim pesan"
+- hideKeyboard
+- extendedWaitUntil:
+    visible: "Halo, tes chat otomatis Maestro!"
+    timeout: 15000
+
+# 7. Kembali ke Dashboard dan uji Logout
+- back
+- extendedWaitUntil:
+    visible: "Chat baru"
+    timeout: 10000
+- back
+- extendedWaitUntil:
+    visible: "Dashboard"
+    timeout: 10000
+- tapOn: "Info & Logout"
+- extendedWaitUntil:
+    visible: "Logout"
+    timeout: 10000
+- tapOn: "Logout"
+- extendedWaitUntil:
+    visible: "Masuk dengan akun Email & Password Anda"
+    timeout: 15000
