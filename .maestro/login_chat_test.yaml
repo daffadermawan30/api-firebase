@@ -1,9 +1,15 @@
 appId: com.example.api_dart
 ---
 - launchApp:
-    clearState: true
-    permissions:
-      all: allow
+    stopApp: true
+
+# Tutup popup sistem Android bila muncul saat cold start emulator
+- tapOn:
+    text: "Allow"
+    optional: true
+- tapOn:
+    text: "Wait"
+    optional: true
 
 # 1. Login dengan akun uji Firebase
 - extendedWaitUntil:

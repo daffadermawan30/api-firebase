@@ -8,12 +8,17 @@ adb wait-for-device
 until [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; do
   sleep 2
 done
+sleep 5
 adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
 adb shell input keyevent 82 >/dev/null 2>&1 || true
+adb shell settings put global window_animation_scale 0 >/dev/null 2>&1 || true
+adb shell settings put global transition_animation_scale 0 >/dev/null 2>&1 || true
+adb shell settings put global animator_duration_scale 0 >/dev/null 2>&1 || true
 
 # Install APK sekaligus berikan semua runtime permission (-g) agar tidak ada popup izin yang menghalangi UI test
 adb install -r -g app-release.apk
 adb shell pm grant com.example.api_dart android.permission.POST_NOTIFICATIONS >/dev/null 2>&1 || true
+adb shell pm grant com.example.api_dart android.permission.ACCESS_FINE_LOCATION >/dev/null 2>&1 || true
 
 mkdir -p maestro-output
 
